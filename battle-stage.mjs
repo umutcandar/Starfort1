@@ -5,6 +5,7 @@ import { createHeroBattle } from "./hero-battle.mjs";
 import { CLASSES, SYLPHS, TROOPS } from "./data.mjs";
 import { battleMetrics, fighterHeight } from "./battle-layout.mjs";
 import { approachPoint, combatTiming, attackKind, newlyDefeated } from "./battle-motion.mjs";
+import { arenaProfile, enemyArt, mixTint, HERO_ASSETS } from "./battle-art.mjs";
 
 function makeGlowTex(size, stops) {
   const c = document.createElement("canvas");
@@ -67,6 +68,8 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
   let heroRigDefeated = false;
   let activeCombat = false;
   let deferredLayout = false;
+  let syncQueue = Promise.resolve();
+  let syncRevision = 0;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   function createGlowAssets() {
@@ -95,7 +98,7 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
     bgSprite.height = bgTexH * scale;
 
     const tint = parseTintColor(currentState?.battle?.arenaTint);
-    bgTint.clear().rect(-40, -40, w + 80, h + 80).fill({ color: tint.color, alpha: tint.alpha });
+    bgTint.clear().rect(-40, -40, w + 80, h + 80).fill({ color: tint.color, alpha: Math.min(.24,tint.alpha*.65) });
     ultiDim.clear().rect(-40, -40, w + 80, h + 80).fill({ color: 0x05030f, alpha: 1 });
   }
 
@@ -305,7 +308,7 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
       unitNodes.set("hero", node);
     }
 
-    const customPath = `./assets/hero-${cls.id}.jpg`;
+    const customPath = HERO_ASSETS[cls.id]?.sprite || `./assets/hero-${cls.id}.jpg`;
     if (node.texKey !== customPath) {
       node.texKey = customPath;
       let texture;
@@ -325,7 +328,7 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
       heroRig = null;
       node.rigClass = cls.id;
       node.sprite.visible = true;
-      if (cls.id === "knight") {
+      if (HERO_ASSETS[cls.id]?.ready) {
         try {
           const created = createHeroBattle({ host, classId: cls.id, onUnavailable: () => {
             if (destroyed || heroRig !== created) return;
@@ -425,11 +428,13 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
       unitNodes.set(e.uid, node);
     }
 
-    if (node.texKey !== e.sprite) {
-      node.texKey = e.sprite;
+    const art = enemyArt(e,currentState?.battle);
+    node.art = art;
+    if (node.texKey !== art.source) {
+      node.texKey = art.source;
       let texture;
       try {
-        texture = await getCleanSpriteTexture(PIXI, e.sprite);
+        texture = await getCleanSpriteTexture(PIXI, art.source);
       } catch {
         texture = PIXI.Texture.WHITE;
       }
@@ -551,17 +556,17 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
       const ey = ny;
       const texH = Math.max(1, node.sprite.texture.height || 260);
       const texW = Math.max(1, node.sprite.texture.width || texH);
-      const desiredH = targetH * (e.isBoss ? 1.12 : ny === backY ? 0.79 : 0.91);
+      const desiredH = targetH * (e.isBoss ? 1.12 : ny === backY ? 0.79 : 0.91) * (node.art?.height || 1);
       // Wide bosses used to run off the right edge on 816px and phones.
       // Fit both axes, then keep the whole silhouette inside the arena.
       const maxW = w * (e.isBoss ? (enemies.length > 1 ? .26 : .38) : (enemies.length > 2 ? .19 : .24));
-      const sc = Math.min(desiredH / texH, maxW / texW);
+      const sc = Math.min(desiredH / texH, maxW / (texW * (node.art?.width || 1)));
       const halfW = (texW * sc) / 2;
       const ex = Math.max(halfW + 14, Math.min(w * nx, w - halfW - 14));
       node.baseX = ex;
       node.baseY = ey;
       node.scaleBase = sc;
-      node.sprite.scale.set(-sc, sc); // Face left toward hero
+      node.sprite.scale.set(-sc * (node.art?.width || 1), sc); // Face left toward hero
       node.container.position.set(ex, ey);
       node.container.zIndex = ey;
       node.visualHeight = texH * sc;
@@ -570,11 +575,12 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
       node.container.eventMode = e.hp > 0 ? "static" : "none";
 
       // Status tinting
-      if (e.hp <= 0) node.sprite.tint = 0x64748b;
-      else if (e.weakened) node.sprite.tint = 0xd8b4fe;
-      else if ((e.poisonTurns ?? 0) > 0) node.sprite.tint = 0xbef264;
-      else if ((e.burnTurns ?? 0) > 0) node.sprite.tint = 0xfdba74;
-      else node.sprite.tint = 0xffffff;
+      const baseTint = node.art?.tint || 0xffffff;
+      if (e.hp <= 0) node.sprite.tint = mixTint(baseTint,0x64748b,.7);
+      else if (e.weakened) node.sprite.tint = mixTint(baseTint,0xd8b4fe);
+      else if ((e.poisonTurns ?? 0) > 0) node.sprite.tint = mixTint(baseTint,0xbef264);
+      else if ((e.burnTurns ?? 0) > 0) node.sprite.tint = mixTint(baseTint,0xfdba74);
+      else node.sprite.tint = baseTint;
     });
 
     if (heroRig) {
@@ -898,10 +904,21 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
     onLayouts?.(units.filter(u=>!u.isEnemy || u.hp>0).map(u=>({...u,y:u.y+10,isActive:u.uid===b.activeUid})));
   }
 
-  async function syncState(state, targetUid) {
-    if (destroyed) return;
+  function syncState(state, targetUid) {
+    if (destroyed) return Promise.resolve();
     currentState = state;
     currentTargetUid = targetUid;
+    const revision = ++syncRevision;
+    const work = async () => {
+      if (destroyed || revision !== syncRevision) return;
+      await applyState(state,revision);
+    };
+    syncQueue = syncQueue.catch(()=>{}).then(work);
+    return syncQueue;
+  }
+
+  async function applyState(state,revision) {
+    if (destroyed || revision !== syncRevision) return;
     if (useFallback) return renderFallback();
     if (!ready || activeCombat) return;
 
@@ -909,7 +926,7 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
     if (!b) return;
 
     await ensureBackground(b.arenaBg, b.arenaFallback);
-    if (destroyed) return;
+    if (destroyed || revision !== syncRevision) return;
 
     // Remove dead/stale enemy nodes from previous wave
     const validIds = new Set(["hero", ...(b.frontMaxHp > 0 ? ["front"] : []), ...b.enemies.map((e) => e.uid)]);
@@ -923,13 +940,13 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
     }
 
     await ensureHeroNode(state);
-    if (destroyed) return;
+    if (destroyed || revision !== syncRevision) return;
     await ensureFrontNode(state, b);
     for (const e of b.enemies) {
-      if (destroyed || currentState !== state) return;
+      if (destroyed || revision !== syncRevision) return;
       await ensureEnemyNode(e);
     }
-    if (destroyed || currentState !== state) return;
+    if (destroyed || revision !== syncRevision) return;
     ensureSylph(state);
     positionUnits();
   }
@@ -958,6 +975,7 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
 
   async function playCombatEvents(events, nextState, speed = 1, skip = false) {
     await readyPromise;
+    await syncQueue.catch(()=>{});
     if (destroyed || useFallback || skip || !events.length) return;
     if (activeCombat) return;
     activeCombat = true;
@@ -989,7 +1007,13 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
       const timing = combatTiming(kind, reducedMotion.matches);
       const at = cursor;
       const impact = at + timing.impact;
-      if (kind === "melee") moveToContact(tl, attacker, target, at, timing);
+      if (kind === "melee") {
+        moveToContact(tl, attacker, target, at, timing);
+        if (attackerUid === "hero" && timing.approach > 0)
+          tl.call(()=>heroRig?.playAction("walk",timing.approach/rate),null,at);
+        if (attackerUid === "hero" && timing.recover > 0)
+          tl.call(()=>heroRig?.playAction("walk",timing.recover/rate),null,impact+.10);
+      }
       if (attackerUid === "hero" && key !== "dot") {
         tl.call(() => {
           heroRig?.playAction(primary ? "attack" : "guard", Math.max(.12, (timing.impact + .18 - timing.approach) / rate));
@@ -1028,7 +1052,10 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
       for (const ev of batch) {
         const node = unitNodes.get(ev.target);
         if (hits.includes(ev)) {
-          if (kind !== "dot") reactToHit(tl, node, impact, ev.isHeavy || ev.isCrit);
+          if (kind !== "dot") {
+            reactToHit(tl, node, impact, ev.isHeavy || ev.isCrit);
+            if (ev.target === "hero") tl.call(()=>heroRig?.playAction("hit",.27/rate),null,impact);
+          }
           if (Number.isFinite(hp.get(ev.target))) hp.set(ev.target, Math.max(0, hp.get(ev.target) - (Number(ev.amount) || 0)));
           // Final state, not guessed HP, is authoritative (shields, wave changes).
           if (node && hp.get(ev.target) === 0 && !scheduledDeaths.has(ev.target) &&
@@ -1148,12 +1175,14 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
       const { w, h } = viewMetrics();
 
       // Ambient battlefield sparks
+      const climate = arenaProfile(currentState?.battle);
       for (const m of ambientMotes) {
-        m.ny -= m.vy * dt;
-        m.nx += Math.sin(t * 1.6 + m.phase) * 0.008 * dt;
+        m.ny -= (m.vy*.4 + climate.drift) * dt;
+        m.nx += Math.sin(t * 1.6 + m.phase) * (climate.ambient === "mist" ? .022 : .008) * dt;
         if (m.ny < -0.05) { m.ny = 1.05; m.nx = Math.random(); }
         m.sp.position.set(m.nx * w, m.ny * h);
-        m.sp.alpha = reducedMotion.matches ? 0 : .07 + .13 * (0.5 + 0.5 * Math.sin(t * 2 + m.phase));
+        m.sp.tint = climate.color;
+        m.sp.alpha = reducedMotion.matches ? 0 : climate.density * (.08 + .17 * (0.5 + 0.5 * Math.sin(t * 2 + m.phase)));
       }
 
       // Active FX particles
@@ -1254,7 +1283,7 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
           const node = unitNodes.get(e.uid);
           if (!node || !node.baseX || node.dead) continue;
           const breath = 1 + 0.009 * Math.sin(t * 2.5 + node.phase);
-          node.sprite.scale.set(-node.scaleBase, node.scaleBase * breath);
+          node.sprite.scale.set(-node.scaleBase * (node.art?.width || 1), node.scaleBase * breath);
 
           node.shieldGfx.clear();
           if ((e.shield ?? 0) > 0 && e.hp > 0) {

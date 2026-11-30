@@ -135,7 +135,7 @@ export function createHeroBattle({ host, classId, onUnavailable }) {
   function applyAction(now) {
     const time = reduced.matches ? 0 : now / 1000;
     if (animation) {
-      const clip = action === "attack" ? (animation.has("attack") ? "attack" : "idle") : action === "guard" ? (animation.has("guard") ? "guard" : "idle") : "idle";
+      const clip = animation.has(action) ? action : "idle";
       if (clip === "idle") {
         animation.sample("idle", time);
         actionProgress = 0;
