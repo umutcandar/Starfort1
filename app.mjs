@@ -3,6 +3,7 @@ import { gsap } from "./vendor/gsap.mjs";
 import { getCutoutUrl, preloadHeroCutouts } from "./cutout.mjs";
 import { createCityStage } from "./city-stage.mjs?v=9";
 import { createBattleStage } from "./battle-stage.mjs";
+import { skillIcon } from "./battle-icons.mjs";
 import {
   ACADEMY_TECHS, ARENA_RIVALS, ASTRAL_POOL, BOSS_GUARD, BOSS_MASTERIES, BOSS_MECHANICS, BUILDINGS, CLASS_SETS, CLASS_SET_COST, DAILY_CHESTS, DAILY_MISSIONS, DUNGEONS, FARM_CROPS, FINAL_CAMPAIGN,
   LABYRINTH_FORGE_LEVEL, LABYRINTH_REWARDS,
@@ -2820,7 +2821,7 @@ function renderBattleUiHtml() {
 
     ${b.status === "active" && queue.length ? `
       <div class="turn-order-bar" aria-label="Saldırı Sırası">
-        <span class="turn-order-label">⚡ SALDIRI SIRASI</span>
+        <span class="turn-order-label">SALDIRI SIRASI</span>
         <div class="turn-order-list">
           ${queue.map((q, idx) => {
             const thumb = q.kind === "hero"
@@ -2837,7 +2838,7 @@ function renderBattleUiHtml() {
           }).join("")}
         </div>
         <span class="turn-order-status ${isHeroTurn ? "hero" : "wait"}">
-          ${isHeroTurn ? "🟢 SENİN SIRAN" : `🗡 ${esc(queue[0]?.name || "Rakip")}`}
+          ${isHeroTurn ? "SENİN SIRAN" : `🗡 ${esc(queue[0]?.name || "Rakip")}`}
         </span>
       </div>
     ` : ""}
@@ -2878,7 +2879,7 @@ function renderBattleUiHtml() {
 
     <footer class="battle-dock">
       <div class="rage-box">
-        <div class="rage-head"><span>🔥 ÖFKE (RAGE)</span><span>${b.rage} / ${b.maxRage}</span></div>
+        <div class="rage-head"><span>ÖFKE</span><span>${b.rage} / ${b.maxRage}</span></div>
         <div class="rage-track"><i style="width:${(b.rage / b.maxRage) * 100}%"></i></div>
         <div class="buff-chips">
           ${b.shieldTurns > 0 ? `<span class="buff-chip">🛡 Zırh (${b.shieldTurns}t)</span>` : ""}
@@ -2903,9 +2904,9 @@ function renderBattleUiHtml() {
           return `
             <button type="button" class="skill-btn ${sk.isUlti ? "ulti" : ""} ${prepared ? "boss-response" : ""}" data-action="cast-skill" data-id="${sk.id}" title="${esc(tip)}" ${disabled ? "disabled" : ""}>
               <span class="sk-key">${sk.hotkey}</span>
-              <span class="sk-ico">${sk.icon}</span>
+              <span class="sk-ico">${skillIcon(sk.id)}</span>
               <span class="sk-name">${sk.name}</span>
-              <span class="sk-meta">${sk.cost > 0 ? `🔥${sk.cost}` : `+${sk.rageGain}🔥`}</span>
+              <span class="sk-meta">${sk.cost > 0 ? `${sk.cost} Öfke` : `+${sk.rageGain} Öfke`}</span>
               ${cd > 0 ? `<span class="cd-mask">${cd}</span>` : ""}
             </button>`;
         }).join("")}

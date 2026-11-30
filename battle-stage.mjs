@@ -3,6 +3,7 @@ import { gsap } from "./vendor/gsap.mjs";
 import { getCleanSpriteTexture, getCutoutTexture } from "./cutout.mjs";
 import { createHeroBattle } from "./hero-battle.mjs";
 import { CLASSES, SYLPHS, TROOPS } from "./data.mjs";
+import { battleMetrics, fighterHeight } from "./battle-layout.mjs";
 
 function makeGlowTex(size, stops) {
   const c = document.createElement("canvas");
@@ -76,13 +77,7 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
   function viewMetrics() {
     const w = host.clientWidth || window.innerWidth;
     const h = host.clientHeight || window.innerHeight;
-    const isMobile = w <= 760;
-    const topSafe = isMobile ? 76 : 64;
-    const botSafe = isMobile ? 168 : 132;
-    const fieldH = Math.max(200, h - topSafe - botSafe);
-    const groundY = topSafe + fieldH * 0.74;
-    const backY = topSafe + fieldH * 0.66;
-    return { w, h, isMobile, topSafe, botSafe, fieldH, groundY, backY };
+    return battleMetrics(w, h);
   }
 
   function layoutBackground() {
@@ -318,11 +313,36 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
       node.sprite.texture = texture;
     }
     applyCostumeFilter(node, state.costumes?.active);
-    if (!heroRig) {
-      const created = createHeroBattle({ host, classId: cls.id });
-      if (created) {
-        heroRig = created;
-        created.ready.then(() => { if (node) node.sprite.visible = false; }).catch(() => {});
+    // Only the knight has an authored GLB; the other classes keep their
+    // detailed artwork rather than silently switching to a procedural model.
+    if (node.rigClass !== cls.id) {
+      heroRig?.destroy();
+      heroRig = null;
+      node.rigClass = cls.id;
+      node.sprite.visible = true;
+      if (cls.id === "knight") {
+        try {
+          const created = createHeroBattle({ host, classId: cls.id, onUnavailable: () => {
+            if (destroyed || heroRig !== created) return;
+            node.sprite.visible = true;
+            heroRig = null;
+            created.destroy();
+          } });
+          if (created) {
+            heroRig = created;
+            created.ready.then((rendered) => {
+              if (destroyed || heroRig !== created) return;
+              if (rendered) node.sprite.visible = false;
+              else {
+                node.sprite.visible = true;
+                heroRig = null;
+                created.destroy();
+              }
+            });
+          }
+        } catch (error) {
+          console.warn("3D kahraman başlatılamadı; sprite kullanılıyor.", error);
+        }
       }
     }
     if (!heroRig) node.sprite.visible = true;
@@ -440,25 +460,34 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
     sylphNode.core.clear().circle(0, 0, 10).fill({ color: 0xffffff, alpha: 0.95 }).stroke({ width: 3, color: sylphNode.color });
   }
 
+  function drawContactShadow(g, x, y, radius) {
+    const r = Math.max(8, radius);
+    g.clear()
+      .ellipse(x, y, r * 1.16, r * .22).fill({ color: 0x08090b, alpha: .15 })
+      .ellipse(x, y, r * .83, r * .14).fill({ color: 0x030405, alpha: .30 });
+  }
+
   function positionUnits() {
     if (!currentState?.battle) return;
     const b = currentState.battle;
     const { w, h, fieldH, isMobile, groundY, backY } = viewMetrics();
-    const targetH = Math.max(128, Math.min(isMobile ? 170 : 225, fieldH * 0.58));
+    const targetH = fighterHeight(w, h, fieldH);
 
     // Hero
     const heroNode = unitNodes.get("hero");
     if (heroNode) {
-      const hx = w * (isMobile ? 0.19 : 0.18);
-      const hy = backY;
+      const hx = w * (isMobile ? 0.18 : 0.21);
+      const hy = groundY;
       heroNode.baseX = hx;
       heroNode.baseY = hy;
       const texH = Math.max(1, heroNode.sprite.texture.height || 1200);
-      const scale = (targetH * 1.12) / texH;
+      const scale = Math.min(targetH / texH, (w * 0.27) / Math.max(1, heroNode.sprite.texture.width));
+      heroNode.visualHeight = heroRig ? targetH : texH * scale;
       heroNode.scaleBase = scale;
       heroNode.sprite.scale.set(scale);
       heroNode.container.position.set(hx, hy);
-      heroNode.shadow.clear().ellipse(hx, hy - 2, isMobile ? 42 : 60, 12).fill({ color: 0x000000, alpha: 0.52 });
+      heroNode.container.zIndex = hy;
+      drawContactShadow(heroNode.shadow, hx, hy, targetH * .24);
       heroNode.container.alpha = b.heroHp <= 0 ? 0.28 : 1;
       if (heroRig) {
         const heroH = heroRig.height || 2.43;
@@ -482,29 +511,31 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
     // Front Squad
     const frontNode = unitNodes.get("front");
     if (frontNode) {
-      const fx = w * (isMobile ? 0.36 : 0.37);
-      const fy = groundY;
+      const fx = w * (isMobile ? 0.38 : 0.38);
+      const fy = backY;
       frontNode.baseX = fx;
       frontNode.baseY = fy;
-      const unitH = targetH * 0.56;
+      const unitH = targetH * 0.76;
+      frontNode.visualHeight = unitH;
       for (const item of frontNode.sprites) {
         const th = Math.max(1, item.sp.texture.height || 256);
-        const sc = unitH / th;
+        const sc = Math.min(unitH / th, w * .16 / Math.max(1, item.sp.texture.width));
         item.baseScale = sc;
         item.sp.scale.set(sc);
       }
       frontNode.container.position.set(fx, fy);
-      frontNode.shadow.clear().ellipse(fx, fy + 2, isMobile ? 44 : 58, 12).fill({ color: 0x000000, alpha: 0.48 });
+      frontNode.container.zIndex = fy;
+      drawContactShadow(frontNode.shadow, fx, fy, unitH * .32);
       frontNode.container.alpha = b.frontHp <= 0 ? 0.22 : 1;
     }
 
     // Enemies
     const enemies = b.enemies || [];
     const slots = enemies.length === 1
-      ? [[0.70, groundY]]
+      ? [[0.77, groundY]]
       : enemies.length === 2
-        ? [[0.60, groundY], [0.77, backY]]
-        : [[0.57, groundY], [0.73, backY], [0.84, groundY + 14]];
+        ? [[0.64, groundY], [0.82, backY]]
+        : [[0.60, groundY], [0.74, backY], [0.88, groundY]];
 
     enemies.forEach((e, idx) => {
       const node = unitNodes.get(e.uid);
@@ -513,10 +544,10 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
       const ey = ny;
       const texH = Math.max(1, node.sprite.texture.height || 260);
       const texW = Math.max(1, node.sprite.texture.width || texH);
-      const desiredH = targetH * (e.isBoss ? 1.05 : 0.82);
+      const desiredH = targetH * (e.isBoss ? 1.12 : ny === backY ? 0.79 : 0.91);
       // Wide bosses used to run off the right edge on 816px and phones.
       // Fit both axes, then keep the whole silhouette inside the arena.
-      const maxW = w * (isMobile ? (e.isBoss ? 0.58 : 0.50) : (e.isBoss ? 0.42 : 0.38));
+      const maxW = w * (e.isBoss ? (enemies.length > 1 ? .26 : .38) : (enemies.length > 2 ? .19 : .24));
       const sc = Math.min(desiredH / texH, maxW / texW);
       const halfW = (texW * sc) / 2;
       const ex = Math.max(halfW + 14, Math.min(w * nx, w - halfW - 14));
@@ -525,7 +556,9 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
       node.scaleBase = sc;
       node.sprite.scale.set(-sc, sc); // Face left toward hero
       node.container.position.set(ex, ey);
-      node.shadow.clear().ellipse(ex, ey - 2, Math.min(e.isBoss ? (isMobile ? 54 : 74) : (isMobile ? 38 : 50), halfW * 0.9), 12).fill({ color: 0x000000, alpha: 0.52 });
+      node.container.zIndex = ey;
+      node.visualHeight = texH * sc;
+      drawContactShadow(node.shadow, ex, ey, Math.min(halfW * .85, desiredH * .27));
       node.container.alpha = e.hp <= 0 ? 0.22 : 1;
       node.container.eventMode = e.hp > 0 ? "static" : "none";
 
@@ -550,13 +583,11 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
       const node = unitNodes.get(uid);
       if (!node) return;
       const spriteH = uid === "front"
-        ? (node.sprites?.[0]?.sp?.height || 110)
-        : Math.max(80, node.sprite?.height || (isEnemy ? 120 : 150));
-      // On phones the plates sit above the fighters so they never cover the
-      // sprites or each other in the narrow arena.
-      const hudY = isMobile
-        ? Math.max(152, node.baseY - spriteH - 50)
-        : node.baseY + 24;
+        ? Math.max(60, node.sprites?.[0]?.sp?.height || 110)
+        : Math.max(60, node.visualHeight || node.sprite?.height || 150);
+      // Nameplates are anchored below the feet: the silhouette stays clear
+      // even on short landscape screens and during boss preparation.
+      const hudY = node.baseY + 10;
       list.push({
         uid,
         name,
@@ -787,7 +818,7 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
   function getUnitCenter(uid) {
     const node = unitNodes.get(uid);
     if (!node) return { x: 400, y: 260, headY: 180 };
-    const offset = uid === "hero" ? 72 : uid === "front" ? 45 : node.isBoss ? 82 : 56;
+    const offset = Math.max(30, (node.visualHeight || 150) * .48);
     return { x: node.baseX, y: node.baseY - offset, headY: node.baseY - offset * 1.4 };
   }
 
@@ -1083,6 +1114,7 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
     ultiDim.alpha = 0;
     bgLayer.addChild(bgSprite, bgTint, ultiDim);
     groundLayer.addChild(activeTurnRing, targetRing);
+    unitLayer.sortableChildren = true;
     world.addChild(bgLayer, ambientLayer, groundLayer, unitLayer, fxLayer);
     app.stage.addChild(world);
 
@@ -1150,13 +1182,13 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
       const b = currentState?.battle;
       const heroNode = unitNodes.get("hero");
       if (heroNode && heroNode.baseX) {
-        const breath = 1 + 0.018 * Math.sin(t * 2.6);
+        const breath = 1 + 0.009 * Math.sin(t * 2.6);
         heroNode.sprite.scale.set(heroNode.scaleBase, heroNode.scaleBase * breath);
         // Painted 2D wings read as pasted-on petals beside the 3D knight, so
         // the arena keeps the model's own silhouette and gold ground aura.
         if (heroNode.wingLayer) heroNode.wingLayer.visible = false;
         if (heroNode.heroGlow) {
-          const glowPulse = 0.16 + 0.045 * Math.sin(t * 2.2);
+          const glowPulse = (b?.critBuffTurns ?? 0) > 0 ? 0.08 : 0;
           heroNode.heroGlow.alpha = glowPulse;
           heroNode.heroGlow.position.set(0, -heroNode.sprite.height * 0.46);
           heroNode.heroGlow.width = heroNode.sprite.height * 1.35;
@@ -1192,7 +1224,7 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
       if (frontNode && frontNode.sprites?.length) {
         for (let i = 0; i < frontNode.sprites.length; i += 1) {
           const item = frontNode.sprites[i];
-          const sBreath = 1 + 0.022 * Math.sin(t * 3 + i * 0.8);
+          const sBreath = 1 + 0.009 * Math.sin(t * 3 + i * 0.8);
           item.sp.scale.set(item.baseScale, item.baseScale * sBreath);
         }
       }
@@ -1205,9 +1237,9 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
           const ap = 1 + 0.08 * Math.sin(t * 6);
           const col = actNode.isEnemy ? 0xef4444 : 0xf5d76e;
           activeTurnRing
-            .ellipse(actNode.baseX, actNode.baseY - 1, (actNode.isBoss ? 78 : 58) * ap, 19 * ap)
-            .stroke({ width: 3.2, color: col, alpha: 0.85 })
-            .fill({ color: col, alpha: 0.14 });
+            .ellipse(actNode.baseX, actNode.baseY - 1, Math.min(64, (actNode.visualHeight || 150) * .24) * ap, 12 * ap)
+            .stroke({ width: 1.6, color: col, alpha: 0.72 })
+            .fill({ color: col, alpha: 0.05 });
         }
       }
 
@@ -1216,7 +1248,7 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
         for (const e of b.enemies) {
           const node = unitNodes.get(e.uid);
           if (!node || !node.baseX) continue;
-          const breath = 1 + 0.018 * Math.sin(t * 2.5 + node.phase);
+          const breath = 1 + 0.009 * Math.sin(t * 2.5 + node.phase);
           node.sprite.scale.set(-node.scaleBase, node.scaleBase * breath);
 
           node.shieldGfx.clear();
@@ -1235,8 +1267,8 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
           if (currentTargetUid === e.uid && e.hp > 0) {
             const p = 1 + 0.08 * Math.sin(t * 4.5);
             targetRing
-              .ellipse(node.baseX, node.baseY - 2, (e.isBoss ? 68 : 50) * p, 16 * p)
-              .stroke({ width: 3, color: 0xfacc15, alpha: 0.9 });
+              .ellipse(node.baseX, node.baseY - 2, Math.min(62, (node.visualHeight || 150) * .24) * p, 11 * p)
+              .stroke({ width: 1.8, color: 0xfacc15, alpha: 0.85 });
           }
         }
       }
