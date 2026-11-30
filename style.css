@@ -2791,3 +2791,91 @@ html, body, .game-root {
 #battle-ui-layer .result-card.lost h2 {
   color: #ff9c9c;
 }
+
+/* STARFORT — restrained arena, matching the city without poster-like chrome. */
+.battle-stage::before {
+  background: radial-gradient(ellipse at 50% 38%, transparent 45%, rgba(3,6,12,.27) 100%),
+    linear-gradient(180deg, rgba(4,8,13,.46), transparent 20%, transparent 80%, rgba(4,8,13,.52));
+}
+.battle-stage::after { display: none; }
+#battle-canvas-host { isolation: isolate; }
+#battle-canvas-host .pixi-stage-canvas { z-index: 0; }
+#battle-canvas-host .hero-battle-canvas { z-index: 1; }
+#battle-ui-layer .battle-topbar { padding: 8px 14px; }
+#battle-ui-layer .battle-title-box h2 { text-shadow: 0 2px 3px #000; }
+#battle-ui-layer .turn-order-bar { gap: 7px; padding: 4px 8px; border-radius: 7px; box-shadow: 0 3px 10px #0006; }
+#battle-ui-layer .turn-chip { padding: 2px 5px; border-radius: 5px; box-shadow: none; }
+#battle-ui-layer .turn-chip.active { transform: none; box-shadow: none; }
+#battle-ui-layer .turn-chip:not(.active) .turn-chip-name { display: none; }
+#battle-ui-layer .turn-chip-ava { width: 28px; height: 28px; }
+#battle-ui-layer .turn-order-status.hero { background: #36301b; color: #f4d48b; box-shadow: none; }
+#battle-unit-hud-layer .unit-floating-hud {
+  width: clamp(78px, 9vw, 124px); padding: 3px 5px; border-radius: 4px;
+  border: 1px solid #8a79566e; background: #10151bdb; box-shadow: 0 2px 6px #0007;
+}
+#battle-unit-hud-layer .unit-floating-hud.targeted,
+#battle-unit-hud-layer .unit-floating-hud.active-turn { box-shadow: 0 2px 7px #0009; }
+#battle-unit-hud-layer .hp-bar { height: 5px; margin: 2px 0; }
+#battle-unit-hud-layer .hp-bar i { box-shadow: none; }
+#battle-unit-hud-layer .unit-floating-hud.enemy .hp-bar i { box-shadow: none; }
+#battle-unit-hud-layer .hp-text { font-size: 10px; }
+#battle-ui-layer .battle-dock {
+  grid-template-columns: minmax(130px, 200px) minmax(0, 1fr) minmax(130px, 205px);
+  gap: 9px; padding: 7px 12px max(8px, env(safe-area-inset-bottom));
+  border-top-width: 1px; background: linear-gradient(180deg,#1a2027f5,#0b1017);
+  box-shadow: 0 -3px 13px #0006;
+}
+#battle-ui-layer .battle-dock::before { display: none; }
+#battle-ui-layer .skill-bar { gap: 6px; min-width: 0; }
+#battle-ui-layer .skill-btn {
+  flex: 1 1 70px; max-width: 98px; min-width: 0; width: auto; min-height: 76px;
+  padding: 4px; border-radius: 5px; gap: 2px;
+  background: linear-gradient(160deg,#313845,#111820);
+  box-shadow: inset 0 1px 0 #ffffff14, 0 2px 5px #0008;
+}
+#battle-ui-layer .skill-btn::before { display: none; }
+#battle-ui-layer .skill-btn.ulti { background: linear-gradient(160deg,#493823,#211a14); }
+#battle-ui-layer .skill-btn.ulti:not(:disabled) { animation: none; }
+#battle-ui-layer .skill-btn .sk-ico { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; }
+#battle-ui-layer .skill-btn .sk-ico svg { width: 100%; height: 100%; }
+#battle-ui-layer .skill-btn .sk-name { min-height: 0; font-size: 10.5px; }
+#battle-ui-layer .skill-btn .sk-meta { font-size: 9px; }
+#battle-ui-layer .rage-track { height: 9px; }
+#battle-ui-layer .rage-track i { box-shadow: none; }
+#battle-ui-layer .buff-chips:empty { display: none; }
+@media (max-width: 1000px) {
+  #battle-ui-layer .battle-dock { grid-template-columns: minmax(115px,160px) minmax(0,1fr); }
+  #battle-ui-layer .battle-log-mini { display: none; }
+}
+@media (max-width: 760px) and (orientation: landscape) {
+  #battle-ui-layer .battle-topbar { padding: 4px 6px; }
+  #battle-ui-layer .battle-title-box h2 { font-size: 13px; }
+  #battle-ui-layer .battle-controls { gap: 3px; }
+  #battle-ui-layer .battle-dock { grid-template-columns: minmax(95px,130px) minmax(0,1fr); gap: 5px; padding: 5px 6px; }
+  #battle-ui-layer .skill-bar { justify-content: center; overflow: visible; }
+  #battle-ui-layer .skill-btn { flex: 1 1 52px; min-height: 55px; padding: 3px; }
+  #battle-ui-layer .skill-btn .sk-ico { width: 24px; height: 24px; }
+  #battle-ui-layer .skill-btn .sk-name { font-size: 9px; }
+  #battle-ui-layer .turn-chip-ava { width: 23px; height: 23px; }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  #battle-ui-layer .battle-dock { grid-template-columns: 1fr; }
+  #battle-ui-layer .skill-btn { flex: 1 1 54px; min-height: 64px; }
+}
+
+/* The non-WebGL battle mode preserves characters and targeting. */
+.battle-dom-fallback { position:absolute; inset:0; pointer-events:none; }
+.battle-fallback-fighter {
+  position:absolute; transform:translate(-50%,-100%); display:flex; align-items:flex-end; justify-content:center;
+  border:0; padding:0; background:none; pointer-events:none; isolation:isolate;
+}
+.battle-fallback-fighter::before {
+  content:""; position:absolute; bottom:-3px; left:15%; right:15%; height:9%; z-index:-1;
+  background:radial-gradient(ellipse,#0009,transparent 70%);
+}
+.battle-fallback-fighter img { width:100%; height:100%; object-fit:contain; object-position:center bottom; }
+button.battle-fallback-fighter { pointer-events:auto; cursor:pointer; }
+.battle-fallback-fighter.enemy img { transform:scaleX(-1); }
+.battle-fallback-fighter.targeted::before { outline:1px solid #cbb276; border-radius:50%; }
+.battle-fallback-fighter.defeated img { opacity:.38; transform:rotate(-54deg); transform-origin:center bottom; }
+.battle-fallback-fighter.defeated.enemy img { transform:rotate(54deg) scaleX(-1); }

@@ -52,7 +52,7 @@ function poseEffects(effects, classId, { skill, time, progress, launch, defeated
  * motion (authored GLB clip or procedural pose). Mounts its own canvas overlay
  * into the supplied host element.
  */
-export function createHeroBattle({ host, classId }) {
+export function createHeroBattle({ host, classId, onUnavailable }) {
   const canvas = document.createElement("canvas");
   canvas.className = "hero-battle-canvas";
   canvas.setAttribute("aria-hidden", "true");
@@ -79,6 +79,7 @@ export function createHeroBattle({ host, classId }) {
   let restMap = new Map();
   let placement = { x: 0, y: 0, z: 0, facing: 0, screenX: null, screenY: null, unitPx: null };
   let defeated = false;
+  let defeatedAt = 0;
   let action = "idle";
   let actionStart = 0;
   let actionDuration = 0.8;
@@ -89,7 +90,24 @@ export function createHeroBattle({ host, classId }) {
   let resizeObserver = null;
 
   let readyResolve;
+  let firstFrame = false;
+  let unavailable = false;
   const ready = new Promise((resolve) => { readyResolve = resolve; });
+  canvas.style.visibility = "hidden";
+
+  function fail(error) {
+    if (destroyed || unavailable) return;
+    unavailable = true;
+    canvas.style.visibility = "hidden";
+    readyResolve(false);
+    console.warn("hero-battle: 3D görüntü devre dışı", error);
+    onUnavailable?.();
+  }
+  function onContextLost(event) {
+    event.preventDefault();
+    fail(new Error("WebGL context lost"));
+  }
+  canvas.addEventListener("webglcontextlost", onContextLost);
 
   function ensureBounds() {
     bounds.setFromObject(rig.root, true);
@@ -117,14 +135,15 @@ export function createHeroBattle({ host, classId }) {
   function applyAction(now) {
     const time = reduced.matches ? 0 : now / 1000;
     if (animation) {
-      const clip = action === "attack" ? (animation.has("attack") ? "attack" : "idle") : action === "guard" ? (animation.has("guard") ? "guard" : "idle") : "idle";
+      const clip = animation.has(action) ? action : "idle";
       if (clip === "idle") {
         animation.sample("idle", time);
         actionProgress = 0;
       } else {
-        const dur = animation.duration(clip) || actionDuration;
+        const dur = actionDuration;
         actionProgress = THREE.MathUtils.clamp((now - actionStart) / 1000 / dur, 0, 1);
-        animation.sample(clip, actionProgress * dur);
+        animation.sample(clip, actionProgress);
+        if (actionProgress >= 1) action = "idle";
       }
       return;
     }
@@ -162,20 +181,24 @@ export function createHeroBattle({ host, classId }) {
   }
 
   function frame(now) {
-    if (destroyed) return;
-    if (!rig) return;
+    if (destroyed || unavailable || !rig || !placement.unitPx || !host.clientWidth || !host.clientHeight) return;
     const time = reduced.matches ? 0 : now / 1000;
     rig.root.position.set(placement.x, placement.y, placement.z);
-    rig.root.rotation.y = placement.facing;
-    if (defeated) applyDefeated();
-    else applyAction(now);
+    rig.root.rotation.set(0, placement.facing, placement.tilt || 0);
+    if (defeated) {
+      const p = reduced.matches ? 1 : Math.min(1, (now - defeatedAt) / 330);
+      if (animation?.has("defeat")) animation.sample("defeat", p);
+      else {
+        rig.root.rotation.z = -.95 * p;
+        rig.root.position.y = placement.y - .15 * p;
+      }
+    } else applyAction(now);
 
     poseEffects(effects, classId, { skill: action, time, progress: actionProgress, launch: actionProgress, defeated, angle: placement.facing });
 
     shadow.position.x = placement.x;
-    const b = ensureBounds();
-    const modelCenterX = (b.min.x + b.max.x) / 2;
-    const modelHeight = Math.max(0.2, b.max.y - b.min.y);
+    // Lock projection to the unit's ground anchor, not animated mesh bounds.
+    const modelHeight = heroHeight;
     const w = host.clientWidth || 400;
     const h = host.clientHeight || 300;
     const aspect = Math.max(0.1, w / Math.max(1, h));
@@ -185,7 +208,7 @@ export function createHeroBattle({ host, classId }) {
     const size = h / Math.max(1, unitPx);
     const screenX = Number.isFinite(placement.screenX) ? placement.screenX : w / 2;
     const screenY = Number.isFinite(placement.screenY) ? placement.screenY : h * 0.8;
-    const camX = modelCenterX + (w / 2 - screenX) / unitPx;
+    const camX = placement.x + (w / 2 - screenX) / unitPx;
     const camY = placement.y + (screenY - h / 2) / unitPx;
     camera.left = -size * aspect / 2;
     camera.right = size * aspect / 2;
@@ -194,12 +217,27 @@ export function createHeroBattle({ host, classId }) {
     camera.position.set(camX, camY, 7);
     camera.lookAt(camX, camY, 0);
     camera.updateProjectionMatrix();
+    effects.group.position.set(placement.x, placement.y, placement.z);
+    shadow.position.set(placement.x, placement.y - .012, placement.z);
     renderer.render(scene, camera);
+    if (!firstFrame) {
+      firstFrame = true;
+      canvas.style.visibility = "visible";
+      readyResolve(true);
+    }
+  }
+
+  function safeFrame(now) {
+    try { frame(now); } catch (error) { fail(error); }
   }
 
   function start() {
     if (raf || destroyed) return;
-    const loop = (now) => { frame(now); raf = requestAnimationFrame(loop); };
+    const loop = (now) => {
+      if (destroyed || unavailable) return;
+      safeFrame(now);
+      if (!destroyed && !unavailable) raf = requestAnimationFrame(loop);
+    };
     raf = requestAnimationFrame(loop);
   }
 
@@ -212,10 +250,9 @@ export function createHeroBattle({ host, classId }) {
         isProcedural = false;
         heroHeight = 2.43;
       } catch {
-        rig = createHeroModel("knight");
-        animation = null;
-        isProcedural = true;
-        heroHeight = (() => { const b = new THREE.Box3().setFromObject(rig.root, true); return Math.max(0.1, b.max.y - b.min.y); })();
+        // The battle stage already has a class-specific illustrated fallback.
+        // Do not replace it with a generic procedural knight.
+        throw new Error("Sarvenik GLB yüklenemedi");
       }
     } else {
       rig = createHeroModel(classId);
@@ -227,19 +264,19 @@ export function createHeroBattle({ host, classId }) {
       .filter(Boolean)
       .map((joint) => [joint, { position: joint.position.clone(), rotation: joint.rotation.clone() }]);
     restMap = new Map(joints);
-    scene.add(rig.root);
+    if (!destroyed && !unavailable) scene.add(rig.root);
   }
 
-  function playAction(name) {
-    if (destroyed) return;
-    defeated = false;
+  function playAction(name, duration) {
+    if (destroyed || defeated) return;
     action = name;
     actionStart = performance.now();
-    actionDuration = animation?.duration(name) || 0.8;
+    actionDuration = duration || animation?.duration(name) || .8;
   }
 
   function setDefeated(next) {
     if (destroyed) return;
+    if (next && !defeated) defeatedAt = performance.now();
     defeated = next;
     if (next) action = "idle";
   }
@@ -253,6 +290,10 @@ export function createHeroBattle({ host, classId }) {
     destroyed = true;
     cancelAnimationFrame(raf);
     resizeObserver?.disconnect();
+    canvas.removeEventListener("webglcontextlost", onContextLost);
+    readyResolve(false);
+    animation?.stop();
+    lighting?.environment?.dispose();
     if (renderer) renderer.dispose();
     canvas?.remove?.();
   }
@@ -263,14 +304,13 @@ export function createHeroBattle({ host, classId }) {
     const h = host.clientHeight || 300;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
     renderer.setSize(w, h, false);
-    frame(performance.now());
+    safeFrame(performance.now());
   });
   resizeObserver.observe(host);
-  start();
-  boot().then(() => readyResolve()).catch((error) => {
-    console.error("hero-battle: model yüklenemedi", error);
-    readyResolve();
-  });
+  boot().then(() => {
+    if (destroyed || unavailable) return;
+    start();
+  }).catch(fail);
 
   return { ready, playAction, setDefeated, setPlacement, destroy, get height() { return heroHeight; } };
 }

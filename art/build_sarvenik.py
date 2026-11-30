@@ -339,6 +339,10 @@ def action(name,frames):
 action('Idle',[(1,{}),(40,{'chest':(1.5,0,0),'head':(0,0,2),'upper_arm.R':(0,1,0),'upper_arm.L':(0,-1,0)}),(80,{})])
 action('Attack',[(1,{}),(8,{'chest':(0,-9,-13),'upper_arm.R':(-72,-16,-28),'forearm.R':(-24,0,0),'head':(0,0,10)}),(15,{'chest':(6,11,20),'upper_arm.R':(-32,34,20),'forearm.R':(-18,0,0),'upper_arm.L':(-14,0,5)}),(25,{'chest':(2,0,7),'upper_arm.R':(-10,0,9)}),(34,{})])
 action('Guard',[(1,{}),(9,{'upper_arm.L':(-27,-18,-15),'forearm.L':(-45,0,0),'hand.L':(67,0,0),'chest':(4,0,-5),'head':(5,0,2),'upper_arm.R':(-20,0,0)}),(22,{'upper_arm.L':(-29,-18,-15),'forearm.L':(-46,0,0),'hand.L':(69,0,0),'chest':(5,0,-5),'head':(6,0,2),'upper_arm.R':(-20,0,0)}),(34,{})])
+# Natural movement clips for the next exported battle asset.
+action('Walk',[(1,{}),(7,{'thigh.R':(24,0,0),'shin.R':(-23,0,0),'thigh.L':(-19,0,0),'upper_arm.L':(8,0,0),'upper_arm.R':(-8,0,0)}),(13,{}),(19,{'thigh.L':(24,0,0),'shin.L':(-23,0,0),'thigh.R':(-19,0,0),'upper_arm.R':(8,0,0),'upper_arm.L':(-8,0,0)}),(25,{})])
+action('Hit',[(1,{}),(5,{'chest':(-11,0,5),'head':(-8,0,0),'upper_arm.L':(8,0,-9),'thigh.R':(7,0,0)}),(12,{'chest':(-3,0,1)}),(18,{})])
+action('Defeat',[(1,{}),(8,{'chest':(14,0,-8),'thigh.R':(-20,0,0),'shin.R':(34,0,0)}),(18,{'chest':(35,0,-15),'thigh.R':(-38,0,0),'shin.R':(67,0,0),'thigh.L':(-20,0,0),'shin.L':(35,0,0),'head':(20,0,0)}),(30,{'root':(0,-68,0),'chest':(18,0,-15),'head':(20,0,0),'thigh.R':(-20,0,0),'shin.R':(24,0,0)})])
 scene.frame_start=1; scene.frame_end=80; scene.frame_set(1)
 for p in rig.pose.bones: p.rotation_euler=(0,0,0)
 
