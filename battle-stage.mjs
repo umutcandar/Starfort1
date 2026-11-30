@@ -62,6 +62,7 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
   const ambientMotes = [];
   let glowTextures = {};
   let resizeHandler = null;
+  let fallbackLayer = null;
   let heroRig = null;
   let heroRigDefeated = false;
   let activeCombat = false;
@@ -852,15 +853,49 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
   function renderFallback() {
     if (!currentState?.battle || destroyed) return;
     const b = currentState.battle;
-    const { w, h } = viewMetrics();
+    const { w, h, fieldH, groundY, backY, isMobile } = viewMetrics();
+    const height = fighterHeight(w,h,fieldH);
     host.style.backgroundImage = `url("${b.arenaBg || "./assets/spillway.webp"}")`;
-    onLayouts?.([
-      { uid: "hero", name: currentState.heroName, hp: b.heroHp, maxHp: b.heroMaxHp, x: w * .22, y: h * .47 },
-      { uid: "front", name: TROOPS[currentState.activeTroop]?.name, hp: b.frontHp, maxHp: b.frontMaxHp, x: w * .34, y: h * .65 },
-      ...b.enemies.map((e, i) => ({
-        ...e, x: w * (i % 2 ? .79 : .66), y: h * (i % 2 ? .65 : .43), isEnemy: true, targeted: e.uid === currentTargetUid,
-      })),
-    ].filter((u) => u.maxHp > 0).map((u) => ({ ...u, isActive: u.uid === b.activeUid })));
+    if (!fallbackLayer) {
+      fallbackLayer = document.createElement("div");
+      fallbackLayer.className = "battle-dom-fallback";
+      host.querySelectorAll("canvas").forEach(c => { c.style.display = "none"; });
+      host.appendChild(fallbackLayer);
+    }
+    fallbackLayer.replaceChildren();
+    const cls = CLASSES[currentState.classId] ?? CLASSES.knight;
+    const troop = TROOPS[currentState.activeTroop] ?? TROOPS.guard;
+    const slots = b.enemies.length === 1 ? [[.77,groundY]] : b.enemies.length === 2
+      ? [[.64,groundY],[.82,backY]] : [[.60,groundY],[.74,backY],[.88,groundY]];
+    const units = [
+      {uid:"hero",name:currentState.heroName,hp:b.heroHp,maxHp:b.heroMaxHp,sprite:cls.sprite,x:w*(isMobile?.18:.21),y:groundY,visualHeight:height},
+      {uid:"front",name:troop.name,hp:b.frontHp,maxHp:b.frontMaxHp,sprite:troop.sprite,x:w*.38,y:backY,visualHeight:height*.76},
+      ...b.enemies.map((e,i)=>{
+        const [nx,y]=slots[i] ?? [.75,groundY];
+        return {...e,x:w*nx,y,visualHeight:height*(e.isBoss?1.12:y===backY?.79:.91),isEnemy:true,targeted:e.uid===currentTargetUid};
+      }),
+    ].filter(u=>u.maxHp>0);
+    for (const u of units) {
+      const wrap = document.createElement(u.isEnemy && u.hp>0 ? "button" : "div");
+      wrap.className = "battle-fallback-fighter" + (u.isEnemy ? " enemy" : "") + (u.hp<=0 ? " defeated" : "") + (u.targeted ? " targeted" : "");
+      wrap.style.left = u.x+"px";
+      wrap.style.top = u.y+"px";
+      wrap.style.height = u.visualHeight+"px";
+      wrap.style.width = Math.min(w*.22,u.visualHeight*1.15)+"px";
+      wrap.style.zIndex = String(u.hp<=0 ? 0 : Math.round(u.y));
+      const img = document.createElement("img");
+      img.src = u.sprite || cls.sprite;
+      img.alt = "";
+      img.draggable = false;
+      wrap.appendChild(img);
+      if (u.isEnemy && u.hp>0) {
+        wrap.type = "button";
+        wrap.setAttribute("aria-label",u.name);
+        wrap.addEventListener("click",()=>onSelectTarget?.(u.uid));
+      }
+      fallbackLayer.appendChild(wrap);
+    }
+    onLayouts?.(units.filter(u=>!u.isEnemy || u.hp>0).map(u=>({...u,y:u.y+10,isActive:u.uid===b.activeUid})));
   }
 
   async function syncState(state, targetUid) {
@@ -1275,6 +1310,7 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
       if (app.stage) killTweens(app.stage);
       heroRig?.destroy();
       heroRig = null;
+      fallbackLayer?.remove();
       if (app.renderer) app.destroy(true, { children: true });
     },
   };

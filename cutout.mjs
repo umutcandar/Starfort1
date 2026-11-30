@@ -1,6 +1,19 @@
 // Edge-seeded studio background cutout processor for dark-backdrop hero JPGs.
 // Preserves dark interior armor while removing outer studio void and keeping luminous glow edges.
 
+import { alphaBounds } from "./sprite-bounds.mjs";
+
+function trimBattleCanvas(canvas) {
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  const {width:w,height:h} = canvas;
+  const box = alphaBounds(ctx.getImageData(0,0,w,h).data,w,h);
+  if (!box || (box.w === w && box.h === h)) return canvas;
+  const trimmed = document.createElement("canvas");
+  trimmed.width = box.w;
+  trimmed.height = box.h;
+  trimmed.getContext("2d").drawImage(canvas,box.x,box.y,box.w,box.h,0,0,box.w,box.h);
+  return trimmed;
+}
 const urlCache = new Map();
 const canvasCache = new Map();
 const texCache = new Map();
@@ -152,7 +165,7 @@ export async function getCutoutTexture(PIXI, src) {
   if (texCache.has(src)) return texCache.get(src);
   const canvas = await getCutoutCanvas(src);
   if (canvas) {
-    const tex = PIXI.Texture.from(canvas);
+    const tex = PIXI.Texture.from(trimBattleCanvas(canvas));
     texCache.set(src, tex);
     return tex;
   }
@@ -189,7 +202,7 @@ export async function getCleanSpriteTexture(PIXI, src) {
       }
     }
     ctx.putImageData(imgData, 0, 0);
-    const tex = PIXI.Texture.from(canvas);
+    const tex = PIXI.Texture.from(trimBattleCanvas(canvas));
     spriteTexCache.set(src, tex);
     return tex;
   } catch {

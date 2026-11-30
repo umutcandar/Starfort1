@@ -201,7 +201,7 @@ export const TROOPS = {
   },
   knight: {
     id: "knight", name: "Mızraklı Şövalye", role: "Ön Hat Savaşçı", unlockBarracks: 2,
-    sprite: "./assets/sprite-guard.webp", portrait: "./assets/kalkanli.webp",
+    sprite: "./assets/sprite-kalkanli.webp", portrait: "./assets/kalkanli.webp",
     hp: 120, atk: 26, def: 11, spd: 104, cost: { gold: 150, daru: 45 },
     element: "fire",
     passive: "Canı %50'nin üstündeki düşmanlara +%35 mızrak hücumu hasarı verir.",
