@@ -20,7 +20,7 @@ async function readSarvenik() {
 
   const clips = new Map();
   for (const clip of gltf.animations) {
-    const label = clip.name.toLowerCase().match(/(?:^|[^a-z])(idle|attack|guard)(?:[^a-z]|$)/)?.[1];
+    const label = clip.name.toLowerCase().match(/(?:^|[^a-z])(idle|attack|guard|defeat)(?:[^a-z]|$)/)?.[1];
     if (label && clip.duration > 0 && !clips.has(label)) clips.set(label, clip);
   }
   return { scene: gltf.scene, clone, scale: STAGE_HEIGHT / height, foot: bounds.min.y, clips };

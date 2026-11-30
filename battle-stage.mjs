@@ -4,6 +4,7 @@ import { getCleanSpriteTexture, getCutoutTexture } from "./cutout.mjs";
 import { createHeroBattle } from "./hero-battle.mjs";
 import { CLASSES, SYLPHS, TROOPS } from "./data.mjs";
 import { battleMetrics, fighterHeight } from "./battle-layout.mjs";
+import { approachPoint, combatTiming, attackKind, newlyDefeated } from "./battle-motion.mjs";
 
 function makeGlowTex(size, stops) {
   const c = document.createElement("canvas");
@@ -63,6 +64,9 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
   let resizeHandler = null;
   let heroRig = null;
   let heroRigDefeated = false;
+  let activeCombat = false;
+  let deferredLayout = false;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   function createGlowAssets() {
     glowTextures = {
@@ -462,12 +466,14 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
 
   function drawContactShadow(g, x, y, radius) {
     const r = Math.max(8, radius);
+    g.position.set(x, y);
     g.clear()
-      .ellipse(x, y, r * 1.16, r * .22).fill({ color: 0x08090b, alpha: .15 })
-      .ellipse(x, y, r * .83, r * .14).fill({ color: 0x030405, alpha: .30 });
+      .ellipse(0, 0, r * 1.16, r * .22).fill({ color: 0x08090b, alpha: .15 })
+      .ellipse(0, 0, r * .83, r * .14).fill({ color: 0x030405, alpha: .30 });
   }
 
   function positionUnits() {
+    if (activeCombat) { deferredLayout = true; return; }
     if (!currentState?.battle) return;
     const b = currentState.battle;
     const { w, h, fieldH, isMobile, groundY, backY } = viewMetrics();
@@ -488,7 +494,7 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
       heroNode.container.position.set(hx, hy);
       heroNode.container.zIndex = hy;
       drawContactShadow(heroNode.shadow, hx, hy, targetH * .24);
-      heroNode.container.alpha = b.heroHp <= 0 ? 0.28 : 1;
+      setRestPose(heroNode, b.heroHp <= 0);
       if (heroRig) {
         const heroH = heroRig.height || 2.43;
         const unitPx = Math.max(1, targetH / heroH);
@@ -526,7 +532,7 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
       frontNode.container.position.set(fx, fy);
       frontNode.container.zIndex = fy;
       drawContactShadow(frontNode.shadow, fx, fy, unitH * .32);
-      frontNode.container.alpha = b.frontHp <= 0 ? 0.22 : 1;
+      setRestPose(frontNode, b.frontHp <= 0);
     }
 
     // Enemies
@@ -559,7 +565,7 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
       node.container.zIndex = ey;
       node.visualHeight = texH * sc;
       drawContactShadow(node.shadow, ex, ey, Math.min(halfW * .85, desiredH * .27));
-      node.container.alpha = e.hp <= 0 ? 0.22 : 1;
+      setRestPose(node, e.hp <= 0);
       node.container.eventMode = e.hp > 0 ? "static" : "none";
 
       // Status tinting
@@ -570,7 +576,22 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
       else node.sprite.tint = 0xffffff;
     });
 
+    if (heroRig) {
+      const dead = b.heroHp <= 0;
+      if (dead !== heroRigDefeated) {
+        heroRigDefeated = dead;
+        heroRig.setDefeated(dead);
+      }
+    }
     emitLayouts();
+  }
+
+  function setRestPose(node, dead) {
+    node.dead = dead;
+    node.container.alpha = dead ? .38 : 1;
+    node.container.rotation = dead ? (node.isEnemy ? .95 : -.95) : 0;
+    node.container.zIndex = dead ? -1 : node.baseY;
+    node.shadow.alpha = dead ? .5 : 1;
   }
 
   function emitLayouts() {
@@ -708,8 +729,8 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
     spawnParticles(x, y, "fire", isUlti ? 32 : 16, isUlti ? 1.35 : 1);
   }
 
-  function spawnArrowVfx(fromX, fromY, toX, toY, isUlti = false) {
-    const count = isUlti ? 5 : 2;
+  function spawnArrowVfx(fromX, fromY, toX, toY, isUlti = false, flight = .20) {
+    const count = isUlti ? 3 : 1;
     for (let i = 0; i < count; i += 1) {
       const g = new PIXI.Graphics();
       g.blendMode = "add";
@@ -723,8 +744,8 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
       animateEffect(g, {
         x: toX,
         y: ty,
-        duration: 0.2,
-        delay: i * 0.03,
+        duration: Math.max(.03, flight),
+        delay: 0,
         ease: "power2.in",
         onComplete: () => {
           g.destroy();
@@ -817,17 +838,15 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
 
   function getUnitCenter(uid) {
     const node = unitNodes.get(uid);
-    if (!node) return { x: 400, y: 260, headY: 180 };
-    const offset = Math.max(30, (node.visualHeight || 150) * .48);
-    return { x: node.baseX, y: node.baseY - offset, headY: node.baseY - offset * 1.4 };
+    if (!node) return { x: host.clientWidth / 2, y: host.clientHeight / 2, headY: host.clientHeight / 3 };
+    const offset = Math.max(24, (node.visualHeight || 150) * .48);
+    return { x: node.container.x, y: node.container.y - offset, headY: node.container.y - offset * 1.4 };
   }
 
   function shakeCamera(intensity = 8) {
-    gsap.fromTo(
-      world,
-      { x: -intensity, y: intensity * 0.5 },
-      { x: 0, y: 0, duration: 0.34, ease: "elastic.out(1.4, 0.25)", clearProps: "none" },
-    );
+    if (reducedMotion.matches || heroRig) return; // keep the separate 3D overlay registered
+    gsap.fromTo(world, { x: -intensity * .5, y: intensity * .25 },
+      { x: 0, y: 0, duration: .23, ease: "power2.out" });
   }
 
   function renderFallback() {
@@ -849,7 +868,7 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
     currentState = state;
     currentTargetUid = targetUid;
     if (useFallback) return renderFallback();
-    if (!ready) return;
+    if (!ready || activeCombat) return;
 
     const b = state.battle;
     if (!b) return;
@@ -880,218 +899,158 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
     positionUnits();
   }
 
+  function moveToContact(tl, attacker, target, at, timing) {
+    if (!attacker || !target || attacker.dead || reducedMotion.matches) return;
+    const p = approachPoint(
+      { x: attacker.baseX, y: attacker.baseY, height: attacker.visualHeight },
+      { x: target.baseX, y: target.baseY, height: target.visualHeight },
+    );
+    const lean = Math.sign(p.x - attacker.baseX) * .045;
+    tl.to(attacker.container, { x: p.x, y: p.y, rotation: lean,
+      duration: timing.approach, ease: "power2.inOut" }, at);
+    tl.to(attacker.container, { rotation: -lean * .5, duration: .09, ease: "power2.out" }, at + timing.approach);
+    tl.to(attacker.container, { x: attacker.baseX, y: attacker.baseY, rotation: 0,
+      duration: timing.recover, ease: "power2.inOut" }, at + timing.impact + .10);
+  }
+
+  function reactToHit(tl, node, at, heavy = false) {
+    if (!node || node.dead || reducedMotion.matches) return;
+    const dx = (node.isEnemy ? 1 : -1) * Math.min(heavy ? 17 : 10, (node.visualHeight || 100) * .08);
+    tl.to(node.container, { x: node.baseX + dx, rotation: dx > 0 ? .07 : -.07,
+      duration: .07, ease: "power2.out" }, at);
+    tl.to(node.container, { x: node.baseX, rotation: 0, duration: .20, ease: "power2.out" }, at + .07);
+  }
+
   async function playCombatEvents(events, nextState, speed = 1, skip = false) {
     await readyPromise;
-    if (destroyed || useFallback || skip) return;
-
-    const heroNode = unitNodes.get("hero");
-    const frontNode = unitNodes.get("front");
-    const tl = gsap.timeline().timeScale(speed);
-
-    const counterHits = events.filter((ev) => ev.counter);
-    const heroHits = events.filter((ev) => ev.type === "hit" && !ev.counter && ev.source !== "sylph" && ev.source !== "dot");
-    const heroActions = events.filter((ev) => !ev.counter && ev.source !== "sylph" && ev.source !== "dot" && ev.source !== "front" && ev.type !== "enemy_hit" && ev.type !== "troop_hit");
-    const troopHits = events.filter((ev) => ev.type === "troop_hit" || ev.source === "front");
-    const sylphActions = events.filter((ev) => ev.source === "sylph");
-    const enemyStrikes = events.filter((ev) => ev.type === "enemy_hit" && ev.source !== "dot");
-    const dotTicks = events.filter((ev) => ev.source === "dot");
-
-    const hasUlti = heroHits.some((ev) => ev.isUlti);
-    const hasCrit = heroHits.some((ev) => ev.isCrit);
-    const hasHeavyEnemy = enemyStrikes.some((ev) => ev.isHeavy);
-
-    if (hasUlti && heroNode) {
-      tl.to(ultiDim, { alpha: 0.56, duration: 0.14 }, 0);
-      tl.to(world.scale, { x: 1.045, y: 1.045, duration: 0.22, ease: "power2.out" }, 0);
+    if (destroyed || useFallback || skip || !events.length) return;
+    if (activeCombat) return;
+    activeCombat = true;
+    const rate = Math.max(.25, Math.min(4, Number(speed) || 1));
+    const tl = gsap.timeline({ paused: true }).timeScale(rate);
+    const b = currentState?.battle;
+    const groups = [];
+    // Preserve event order; reflected hits and counters occur after the strike.
+    for (const ev of events) {
+      const key = ev.counter ? "counter" : ev.source === "dot" ? "dot" :
+        ev.type === "enemy_hit" ? "enemy:" + ev.attackerUid :
+        ev.source === "front" ? "front" : ev.source === "sylph" ? "sylph" : "hero";
+      const last = groups.at(-1);
+      if (last?.key === key) last.events.push(ev);
+      else groups.push({ key, events: [ev] });
     }
-
-    // 1. Hero action
-    if (heroNode && heroHits.length > 0) {
-      if (heroRig) {
-        // 3D hero handles its own attack motion; Pixi container lunge is skipped.
-      } else {
-        tl.to(heroNode.container, { x: heroNode.baseX + 52, duration: 0.15, ease: "power2.out" }, 0);
-        tl.to(heroNode.container, { x: heroNode.baseX, duration: 0.24, ease: "power2.inOut" }, 0.25);
+    let cursor = 0;
+    const scheduledDeaths = new Set();
+    const hp = new Map([["hero", b?.heroHp], ["front", b?.frontHp],
+      ...(b?.enemies || []).map(e => [e.uid, e.hp])]);
+    for (const group of groups) {
+      const { key, events: batch } = group;
+      const hits = batch.filter(ev => ev.type === "hit" || ev.type === "troop_hit" || ev.type === "enemy_hit");
+      const primary = hits[0];
+      const attackerUid = key.startsWith("enemy:") ? primary?.attackerUid : key === "counter" ? "hero" : key;
+      const attacker = unitNodes.get(attackerUid);
+      const target = unitNodes.get(primary?.target);
+      const kind = attackKind(key, primary, currentState?.classId, currentState?.activeTroop);
+      const timing = combatTiming(kind, reducedMotion.matches);
+      const at = cursor;
+      const impact = at + timing.impact;
+      if (kind === "melee") moveToContact(tl, attacker, target, at, timing);
+      if (attackerUid === "hero" && key !== "dot") {
+        tl.call(() => {
+          heroRig?.playAction(primary ? "attack" : "guard", Math.max(.12, (timing.impact + .18 - timing.approach) / rate));
+        }, null, at + timing.approach);
       }
-    }
-    if (heroRig) {
-      if (heroActions.some((ev) => ev.type === "hit")) heroRig.playAction("attack");
-      if (heroActions.some((ev) => ev.type === "buff" && ev.label === "🛡 BLOK!")) heroRig.playAction("guard");
-    }
-    if (heroActions.length > 0) {
+      if (kind === "arrow" && primary) {
+        tl.call(() => {
+          const from = getUnitCenter(attackerUid);
+          for (const ev of hits) {
+            const to = getUnitCenter(ev.target);
+            spawnArrowVfx(from.x, from.y, to.x, to.y, ev.isUlti, timing.flight / rate);
+          }
+        }, null, at + timing.release);
+      }
       tl.call(() => {
         if (destroyed) return;
-        const hCenter = getUnitCenter("hero");
-        for (const ev of heroActions) {
+        for (const ev of batch) {
           const pos = getUnitCenter(ev.target);
-          if (ev.type === "hit") {
-            if (ev.vfx?.includes("lightning")) spawnLightningVfx(pos.x, pos.y, ev.isUlti);
-            else if (ev.vfx?.includes("arrow")) spawnArrowVfx(hCenter.x + 28, hCenter.y - 12, pos.x, pos.y, ev.isUlti);
+          if (ev.type === "heal" || ev.type === "buff") {
+            spawnHealVfx(pos.x, pos.y, ev.vfx || "shield");
+            onFloat?.(ev.target, pos.x, pos.headY, ev.type === "heal" ? "+" + Math.round(ev.amount) : ev.label, "heal");
+          } else if (hits.includes(ev)) {
+            if (kind === "dot") spawnParticles(pos.x, pos.y, ev.vfx === "poison" ? "emerald" : "fire", 7, .7);
+            else if (kind === "arrow") { /* projectile arrival owns its sparks */ }
+            else if (kind === "magic") {
+              if (ev.vfx?.includes("lightning")) spawnLightningVfx(pos.x, pos.y, ev.isUlti);
+              else { spawnParticles(pos.x, pos.y, key === "sylph" ? "violet" : "fire", 12, .8); spawnShockwave(pos.x, pos.y, 0xb8a4d8, 58, .28); }
+            } else if (ev.type === "enemy_hit") spawnEnemySlashVfx(pos.x, pos.y, Boolean(ev.isHeavy));
             else spawnSlashVfx(pos.x, pos.y, ev.isUlti);
-
-            if (ev.isCrit || ev.isUlti) spawnShockwave(pos.x, pos.y, ev.isUlti ? 0xfde047 : 0xfb923c, ev.isUlti ? 140 : 88);
-
-            const targetNode = unitNodes.get(ev.target);
-            if (targetNode) {
-              targetNode.sprite.tint = 0xffb4b4;
-              gsap.fromTo(targetNode.container, { x: targetNode.baseX + 22 }, { x: targetNode.baseX, duration: 0.28, ease: "power2.out" });
-            }
-            if (onFloat) onFloat(ev.target, pos.x, pos.headY, `${ev.isCrit ? "KRİTİK! " : ""}-${Math.round(ev.amount)}`, ev.isCrit ? "crit" : "");
-          } else if (ev.type === "heal") {
-            spawnHealVfx(pos.x, pos.y, ev.vfx || "heal");
-            if (onFloat) onFloat(ev.target, pos.x, pos.headY, `+${Math.round(ev.amount)}`, "heal");
-          } else if (ev.type === "buff") {
-            spawnHealVfx(pos.x, pos.y, "shield");
-            if (onFloat) onFloat(ev.target, pos.x, pos.headY, ev.label, "heal");
+            if (ev.isCrit || ev.isUlti || ev.isHeavy) shakeCamera(ev.isUlti ? 8 : 4);
+            const prefix = ev.counter ? "KARŞILIK " : ev.isCrit ? "KRİTİK " : "";
+            onFloat?.(ev.target, pos.x, pos.headY, prefix + "−" + Math.round(ev.amount), ev.isCrit || ev.isHeavy ? "crit" : "");
           }
         }
-        if (hasCrit || hasUlti) shakeCamera(hasUlti ? 12 : 7);
-      }, null, 0.14);
-    }
-
-    // 2. Front-line Troop action
-    if (troopHits.length > 0) {
-      if (frontNode && troopHits.some((ev) => ev.type === "troop_hit" && !enemyStrikes.length)) {
-        tl.to(frontNode.container, { x: frontNode.baseX + 46, duration: 0.15, ease: "power2.out" }, 0);
-        tl.to(frontNode.container, { x: frontNode.baseX, duration: 0.24, ease: "power2.inOut" }, 0.24);
-      }
-      tl.call(() => {
-        if (destroyed) return;
-        for (const ev of troopHits) {
-          const pos = getUnitCenter(ev.target);
-          if (ev.type === "troop_hit") {
-            spawnSlashVfx(pos.x, pos.y, false);
-            const targetNode = unitNodes.get(ev.target);
-            if (targetNode) {
-              targetNode.sprite.tint = 0xffb4b4;
-              gsap.fromTo(targetNode.container, { x: targetNode.baseX + 16 }, { x: targetNode.baseX, duration: 0.24 });
-            }
-            if (onFloat) onFloat(ev.target, pos.x, pos.headY - 12, `${ev.isCrit ? "KRİTİK! " : ""}-${Math.round(ev.amount)}`, ev.isCrit ? "crit" : "");
-          } else if (ev.type === "heal") {
-            spawnHealVfx(pos.x, pos.y, "heal");
-            if (onFloat) onFloat(ev.target, pos.x, pos.headY - 14, `+${Math.round(ev.amount)}`, "heal");
-          } else if (ev.type === "buff") {
-            spawnHealVfx(pos.x, pos.y, "shield");
-            if (onFloat) onFloat(ev.target, pos.x, pos.headY - 14, ev.label, "heal");
+      }, null, impact);
+      for (const ev of batch) {
+        const node = unitNodes.get(ev.target);
+        if (hits.includes(ev)) {
+          if (kind !== "dot") reactToHit(tl, node, impact, ev.isHeavy || ev.isCrit);
+          if (Number.isFinite(hp.get(ev.target))) hp.set(ev.target, Math.max(0, hp.get(ev.target) - (Number(ev.amount) || 0)));
+          // Final state, not guessed HP, is authoritative (shields, wave changes).
+          if (node && hp.get(ev.target) === 0 && !scheduledDeaths.has(ev.target) &&
+              newlyDefeated(b, nextState?.battle, ev.target)) {
+            scheduledDeaths.add(ev.target);
+            queueDefeat(tl, node, impact + .29);
           }
+        } else if (ev.type === "heal" && Number.isFinite(hp.get(ev.target))) {
+          hp.set(ev.target, hp.get(ev.target) + (Number(ev.amount) || 0));
         }
-      }, null, 0.14);
-    }
-
-    // 3. Sylph action
-    if (sylphActions.length > 0) {
-      if (sylphNode) {
-        tl.to(sylphNode.container, { scale: 1.55, duration: 0.18, ease: "back.out" }, 0);
-        tl.to(sylphNode.container, { scale: 1, duration: 0.26, ease: "power2.inOut" }, 0.24);
       }
-      tl.call(() => {
-        if (destroyed) return;
-        for (const ev of sylphActions) {
-          const pos = getUnitCenter(ev.target);
-          if (ev.type === "hit") {
-            spawnParticles(pos.x, pos.y, "violet", 18, 1.15);
-            spawnShockwave(pos.x, pos.y, 0xc084fc, 92);
-            const targetNode = unitNodes.get(ev.target);
-            if (targetNode) {
-              targetNode.sprite.tint = 0xe9d5ff;
-              gsap.fromTo(targetNode.container, { x: targetNode.baseX + 18 }, { x: targetNode.baseX, duration: 0.25 });
-            }
-            if (onFloat) onFloat(ev.target, pos.x, pos.headY - 10, `${ev.isCrit ? "KRİTİK! " : ""}-${Math.round(ev.amount)}`, ev.isCrit ? "crit" : "");
-          } else if (ev.type === "heal") {
-            spawnHealVfx(pos.x, pos.y, "heal");
-            if (onFloat) onFloat(ev.target, pos.x, pos.headY - 10, `+${Math.round(ev.amount)}`, "heal");
-          } else if (ev.type === "buff") {
-            spawnHealVfx(pos.x, pos.y, "shield");
-            if (onFloat) onFloat(ev.target, pos.x, pos.headY - 10, ev.label, "heal");
-          }
-        }
-      }, null, 0.16);
+      cursor += timing.total;
     }
-
-    // 4. Enemy strike (prominent forward lunge + crimson slash + target recoil)
-    if (enemyStrikes.length > 0) {
-      const attackerUid = enemyStrikes[0]?.attackerUid;
-      const att = attackerUid ? unitNodes.get(attackerUid) : null;
-      const bossMove = enemyStrikes[0]?.bossMove;
-      const waveColor = { bell: 0xa5b4fc, ember: 0xfb923c, throne: 0xfde68a, eclipse: 0xc084fc }[bossMove];
-      if (att && !waveColor) {
-        tl.to(att.container, { x: att.baseX - 68, duration: 0.16, ease: "power2.out" }, 0);
-        tl.to(att.container, { x: att.baseX, duration: 0.26, ease: "power2.inOut" }, 0.24);
-      }
-      tl.call(() => {
-        if (destroyed) return;
-        if (waveColor && att) {
-          spawnShockwave(att.baseX, att.baseY - 78, waveColor, 180, 0.50);
-        }
-        for (const ev of enemyStrikes) {
-          const pos = getUnitCenter(ev.target);
-          if (waveColor) spawnShockwave(pos.x, pos.y, waveColor, 74, 0.36);
-          else spawnEnemySlashVfx(pos.x, pos.y, Boolean(ev.isHeavy));
-          const tNode = unitNodes.get(ev.target);
-          if (tNode) {
-            gsap.fromTo(tNode.container, { x: tNode.baseX - 18 }, { x: tNode.baseX, duration: 0.26, ease: "power2.out" });
-          }
-          if (onFloat) onFloat(ev.target, pos.x, pos.headY, `${ev.isHeavy ? "🔥 " : ""}-${Math.round(ev.amount)}`, ev.isHeavy ? "crit" : "");
-        }
-        if (hasHeavyEnemy) shakeCamera(8);
-      }, null, 0.15);
-    }
-
-    if (counterHits.length) {
-      tl.call(() => {
-        if (destroyed) return;
-        heroRig?.playAction("attack");
-        for (const ev of counterHits) {
-          const pos = getUnitCenter(ev.target);
-          spawnSlashVfx(pos.x, pos.y);
-          onFloat?.(ev.target, pos.x, pos.headY, `KARŞILIK −${ev.amount}`, "crit");
-        }
-      }, null, 0.34);
-    }
-
-    // 5. DoT ticks (burn / poison)
-    if (dotTicks.length > 0) {
-      tl.call(() => {
-        if (destroyed) return;
-        for (const ev of dotTicks) {
-          const pos = getUnitCenter(ev.target);
-          spawnParticles(pos.x, pos.y, ev.vfx === "poison" ? "emerald" : "fire", 12, 0.85);
-          if (onFloat) onFloat(ev.target, pos.x, pos.headY - 22, `${ev.label} -${Math.round(ev.amount)}`, ev.vfx === "poison" ? "poison" : "burn");
-        }
-      }, null, 0.08);
-    }
-
-    if (hasUlti) {
-      tl.to(ultiDim, { alpha: 0, duration: 0.25 }, 0.45);
-      tl.to(world.scale, { x: 1, y: 1, duration: 0.28, ease: "power2.out" }, 0.45);
-    }
-
-    // Guarantee full visibility of lunge/recoil/slash before state sync resets sprite coordinates
-    tl.to({}, { duration: 0.52 }, 0);
-
-    await new Promise((resolve) => {
-      const timeout = setTimeout(() => finishCombat?.(), Math.round(920 / speed));
-      finishCombat = () => {
-        clearTimeout(timeout);
-        tl.kill();
-        finishCombat = null;
-        resolve();
-      };
-      tl.eventCallback("onComplete", finishCombat);
-    });
-
-    if (!destroyed && nextState?.battle) {
-      await syncState(nextState, currentTargetUid);
-    }
-
-    if (heroRig) {
-      const defeatedNow = (nextState?.battle ?? currentState?.battle)?.heroHp <= 0;
-      if (heroRigDefeated !== defeatedNow) {
-        heroRigDefeated = defeatedNow;
-        heroRig.setDefeated(defeatedNow);
-        if (!defeatedNow) heroRig.playAction("idle");
+    for (const [uid, node] of unitNodes) {
+      if (!scheduledDeaths.has(uid) && newlyDefeated(b, nextState?.battle, uid)) {
+        queueDefeat(tl, node, cursor);
+        scheduledDeaths.add(uid);
       }
     }
+    if (scheduledDeaths.size) cursor += reducedMotion.matches ? .05 : .40;
+    tl.to({}, { duration: .01 }, cursor);
+    try {
+      await new Promise(resolve => {
+        const timeout = setTimeout(() => finishCombat?.(), Math.ceil((tl.duration() + .5) * 1000 / rate));
+        finishCombat = () => {
+          clearTimeout(timeout);
+          tl.kill();
+          finishCombat = null;
+          resolve();
+        };
+        tl.eventCallback("onComplete", finishCombat);
+        tl.play();
+      });
+    } finally {
+      activeCombat = false;
+      if (!destroyed) {
+        heroRig?.playAction("idle");
+        // Always restore authoritative state; target selection may have occurred during playback.
+        if (nextState?.battle) await syncState(nextState, currentTargetUid);
+        else if (deferredLayout) positionUnits();
+        deferredLayout = false;
+      }
+    }
+  }
+
+  function queueDefeat(tl, node, at) {
+    if (!node || node.dead) return;
+    tl.call(() => {
+      node.dead = true;
+      if (node.uid === "hero" && heroRig) {
+        heroRigDefeated = true;
+        heroRig.setDefeated(true);
+      }
+      node.container.eventMode = "none";
+    }, null, at);
+    tl.to(node.container, { rotation: node.isEnemy ? .95 : -.95, alpha: .38,
+      duration: reducedMotion.matches ? .01 : .33, ease: "power2.in" }, at);
   }
 
   async function boot() {
@@ -1159,7 +1118,7 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
         m.nx += Math.sin(t * 1.6 + m.phase) * 0.008 * dt;
         if (m.ny < -0.05) { m.ny = 1.05; m.nx = Math.random(); }
         m.sp.position.set(m.nx * w, m.ny * h);
-        m.sp.alpha = 0.2 + 0.35 * (0.5 + 0.5 * Math.sin(t * 2 + m.phase));
+        m.sp.alpha = reducedMotion.matches ? 0 : .07 + .13 * (0.5 + 0.5 * Math.sin(t * 2 + m.phase));
       }
 
       // Active FX particles
@@ -1178,10 +1137,21 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
         p.sp.scale.set(1 - k * 0.4);
       }
 
+      // Keep contact shadows, depth and the independent 3D canvas on the same ground anchor.
+      for (const node of unitNodes.values()) {
+        if (!Number.isFinite(node.baseX)) continue;
+        node.shadow.position.set(node.container.x, node.container.y);
+        node.container.zIndex = node.dead ? -1 : node.container.y;
+      }
+      const movingHero = unitNodes.get("hero");
+      if (heroRig && movingHero && Number.isFinite(movingHero.baseX)) {
+        heroRig.setPlacement({ screenX: movingHero.container.x, screenY: movingHero.container.y,
+          tilt: movingHero.dead ? 0 : -movingHero.container.rotation });
+      }
       // Idle breathing, wings, shields, target reticle
       const b = currentState?.battle;
       const heroNode = unitNodes.get("hero");
-      if (heroNode && heroNode.baseX) {
+      if (heroNode && heroNode.baseX && !heroNode.dead) {
         const breath = 1 + 0.009 * Math.sin(t * 2.6);
         heroNode.sprite.scale.set(heroNode.scaleBase, heroNode.scaleBase * breath);
         // Painted 2D wings read as pasted-on petals beside the 3D knight, so
@@ -1221,7 +1191,7 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
 
       // Front troop gentle idle bob
       const frontNode = unitNodes.get("front");
-      if (frontNode && frontNode.sprites?.length) {
+      if (frontNode && !frontNode.dead && frontNode.sprites?.length) {
         for (let i = 0; i < frontNode.sprites.length; i += 1) {
           const item = frontNode.sprites[i];
           const sBreath = 1 + 0.009 * Math.sin(t * 3 + i * 0.8);
@@ -1233,7 +1203,7 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
       activeTurnRing.clear();
       if (b?.status === "active" && b.activeUid) {
         const actNode = unitNodes.get(b.activeUid);
-        if (actNode && actNode.baseX) {
+        if (actNode && actNode.baseX && !actNode.dead && !activeCombat) {
           const ap = 1 + 0.08 * Math.sin(t * 6);
           const col = actNode.isEnemy ? 0xef4444 : 0xf5d76e;
           activeTurnRing
@@ -1247,7 +1217,7 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
       if (b) {
         for (const e of b.enemies) {
           const node = unitNodes.get(e.uid);
-          if (!node || !node.baseX) continue;
+          if (!node || !node.baseX || node.dead) continue;
           const breath = 1 + 0.009 * Math.sin(t * 2.5 + node.phase);
           node.sprite.scale.set(-node.scaleBase, node.scaleBase * breath);
 
@@ -1264,7 +1234,7 @@ export function createBattleStage(host, { onSelectTarget, onLayouts, onFloat } =
             node.auraGfx.ellipse(0, -2, 64, 16).stroke({ width: 2.2, color: 0xef4444, alpha: 0.55 + 0.2 * Math.sin(t * 3) });
           }
 
-          if (currentTargetUid === e.uid && e.hp > 0) {
+          if (currentTargetUid === e.uid && e.hp > 0 && !activeCombat) {
             const p = 1 + 0.08 * Math.sin(t * 4.5);
             targetRing
               .ellipse(node.baseX, node.baseY - 2, Math.min(62, (node.visualHeight || 150) * .24) * p, 11 * p)

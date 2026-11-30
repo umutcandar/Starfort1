@@ -79,6 +79,7 @@ export function createHeroBattle({ host, classId, onUnavailable }) {
   let restMap = new Map();
   let placement = { x: 0, y: 0, z: 0, facing: 0, screenX: null, screenY: null, unitPx: null };
   let defeated = false;
+  let defeatedAt = 0;
   let action = "idle";
   let actionStart = 0;
   let actionDuration = 0.8;
@@ -139,9 +140,10 @@ export function createHeroBattle({ host, classId, onUnavailable }) {
         animation.sample("idle", time);
         actionProgress = 0;
       } else {
-        const dur = animation.duration(clip) || actionDuration;
+        const dur = actionDuration;
         actionProgress = THREE.MathUtils.clamp((now - actionStart) / 1000 / dur, 0, 1);
         animation.sample(clip, actionProgress);
+        if (actionProgress >= 1) action = "idle";
       }
       return;
     }
@@ -182,9 +184,15 @@ export function createHeroBattle({ host, classId, onUnavailable }) {
     if (destroyed || unavailable || !rig || !placement.unitPx || !host.clientWidth || !host.clientHeight) return;
     const time = reduced.matches ? 0 : now / 1000;
     rig.root.position.set(placement.x, placement.y, placement.z);
-    rig.root.rotation.y = placement.facing;
-    if (defeated) applyDefeated();
-    else applyAction(now);
+    rig.root.rotation.set(0, placement.facing, placement.tilt || 0);
+    if (defeated) {
+      const p = reduced.matches ? 1 : Math.min(1, (now - defeatedAt) / 330);
+      if (animation?.has("defeat")) animation.sample("defeat", p);
+      else {
+        rig.root.rotation.z = -.95 * p;
+        rig.root.position.y = placement.y - .15 * p;
+      }
+    } else applyAction(now);
 
     poseEffects(effects, classId, { skill: action, time, progress: actionProgress, launch: actionProgress, defeated, angle: placement.facing });
 
@@ -259,16 +267,16 @@ export function createHeroBattle({ host, classId, onUnavailable }) {
     if (!destroyed && !unavailable) scene.add(rig.root);
   }
 
-  function playAction(name) {
-    if (destroyed) return;
-    defeated = false;
+  function playAction(name, duration) {
+    if (destroyed || defeated) return;
     action = name;
     actionStart = performance.now();
-    actionDuration = animation?.duration(name) || 0.8;
+    actionDuration = duration || animation?.duration(name) || .8;
   }
 
   function setDefeated(next) {
     if (destroyed) return;
+    if (next && !defeated) defeatedAt = performance.now();
     defeated = next;
     if (next) action = "idle";
   }
