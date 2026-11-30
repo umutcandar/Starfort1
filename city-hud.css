@@ -1,0 +1,224 @@
+/* The reference is authored on a 1672 × 941 stage. Its art and its controls use
+   the same coordinate system so the interface remains aligned at every scale. */
+#city-hud-layer { font: 500 15px/1.15 "Trebuchet MS", system-ui, sans-serif; color: #fff4d8; }
+#city-hud-layer > :is(section, aside, nav, .ref-season) { position: absolute; }
+#city-hud-layer :is(button,summary) { cursor: pointer; touch-action: manipulation; }
+#city-hud-layer :is(button, summary, input) { pointer-events: auto; }
+#city-hud-layer button { text-shadow: 0 1px 3px #000; }
+#city-hud-layer :is(button,summary):hover { background-color: #ffcc6721; }
+#city-hud-layer :is(button,summary):focus-visible { outline: 2px solid #ffdd82; outline-offset: -2px; }
+#city-hud-layer button:disabled { cursor: default; opacity: .6; }
+
+.ref-hero { width: 477px; height: 126px; left: 0; top: 0; background: url("./assets/city-ref/hud-hero.webp") center/100% 100%; }
+.ref-hero > * { position: absolute; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ref-portrait { left: 8px; top: 0; width: 128px; height: 119px; border-radius: 50%; }
+.ref-portrait img { position: absolute; inset: 6% 8%; width: 84%; height: 88%; object-fit: cover; object-position: 50% 15%; border-radius: 50%; }
+.ref-level { left: 93px; top: 78px; width: 43px; height: 40px; display: grid; place-items: center; border-radius: 50%; color: #fff7df; background: radial-gradient(ellipse, #131214 48%, transparent 68%); font: bold 19px Georgia, serif; }
+.ref-name { left: 149px; top: 7px; width: 137px; height: 31px; padding-right: 31px; text-align: left; text-transform: uppercase; font: bold 23px/1.05 Georgia, serif; }
+.ref-title { left: 184px; top: 40px; width: 115px; height: 23px; font-size: 14px; text-align: left; }
+.ref-power { left: 151px; top: 74px; width: 140px; height: 29px; padding-left: 63px; text-align: left; font-size: 20px; font-style: italic; }
+.ref-rank { left: 340px; top: 7px; height: 32px; width: 95px; padding-left: 31px; color: #ffdf8a; font: bold 17px Georgia, serif; }
+
+.ref-resources { left: 511px; top: 0; width: 815px; height: 50px; background: url("./assets/city-ref/hud-resources.webp") center/100% 100%; }
+.ref-resources button { position: absolute; top: 0; height: 41px; padding: 0 35px 0 44px; text-align: left; font-size: 19px; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ref-currency:nth-child(1) { left: 24px; width: 154px; color: #ffdb76; }
+.ref-currency:nth-child(2) { left: 192px; width: 147px; color: #f6ebff; }
+.ref-currency:nth-child(3) { left: 346px; width: 141px; color: #9aeaff; }
+.ref-currency:nth-child(4) { left: 501px; width: 130px; color: #fff6ed; }
+.ref-currency:nth-child(5) { left: 637px; width: 163px; font-size: 18px; }
+
+.ref-tools { left: 1326px; top: 0; z-index: 8; width: 346px; height: 55px; background: url("./assets/city-ref/hud-tools.webp") center/100% 100%; }
+.ref-tools > * { position: absolute; top: 0; width: 48px; height: 45px; }
+.ref-tools > :nth-child(1) { left: 37px; }
+.ref-tools > :nth-child(2) { left: 96px; }
+.ref-tools > :nth-child(3) { left: 155px; }
+.ref-tools > :nth-child(4) { left: 212px; }
+.ref-tools > :nth-child(5) { left: 258px; }
+.ref-tools > :nth-child(6) { left: 303px; width: 40px; }
+.city-more summary { display: block; position: relative; height: 100%; list-style: none; }
+.city-more summary::-webkit-details-marker { display: none; }
+.ref-alert { position: absolute; right: 3px; top: 5px; width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(at 40% 25%,#ff714e,#b61005 70%); box-shadow: 0 1px 3px #281108; }
+.ref-alert::after { content: "!"; display: block; color: #fff; text-align: center; font: bold 10px/13px sans-serif; }
+.ref-menu { position: absolute; right: 0; top: 100%; width: max-content; max-height: min(60vh,420px); overflow: auto; pointer-events: auto; border: 1px solid #b38c4f; border-radius: 5px; background: #111922f9; padding: 4px; box-shadow: 0 5px 15px #0009; }
+.ref-menu button { display: block; width: 100%; padding: 8px 12px; color: #f7e7cb; text-align: left; }
+
+.ref-production { left: 13px; top: 125px; width: 371px; height: 80px; background: url("./assets/city-ref/hud-production.webp") center/100% 100%; }
+.ref-production-label { position: absolute; top: 15px; left: 92px; font-size: 14px; }
+.ref-production strong { position: absolute; inset: 0; pointer-events: none; }
+.ref-production strong span { position: absolute; top: 43px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.ref-production strong span:nth-child(1) { left: 116px; }
+.ref-production strong span:nth-child(2) { left: 204px; }
+.ref-production strong span:nth-child(3) { left: 272px; }
+.ref-production button { position: absolute; inset: 4px; border-radius: 19px; }
+.ref-rail { left: 12px; top: 213px; width: 93px; height: 436px; background: url("./assets/city-ref/hud-rail.webp") center/100% 100%; }
+.ref-rail button { display: block; width: 100%; height: 20%; border-radius: 26px; }
+
+.ref-chat { left: 14px; top: 732px; z-index: 5; pointer-events: auto; }
+.ref-chat .ref-chat-toggle {
+  display: block;
+  width: 185px;
+  height: 42px;
+  border: 1px solid #ab8548;
+  border-radius: 22px;
+  color: #ffe4a6;
+  background: linear-gradient(#29354d, #121725 60%, #191526);
+  font: 700 14px/1.1 var(--font-ui);
+}
+.ref-chat.expanded { width: 295px; padding: 2px; top: auto; bottom: 165px; border: 1px solid #b79352; background: #121722f5; }
+.ref-chat.expanded .ref-chat-toggle { max-width: 100%; }
+.ref-chat .chat-form input { min-width: 0; }
+.ref-season { left: 1397px; top: 664px; width: 270px; height: 77px; color: #ffdf93; font: bold italic 19px/1.16 Georgia,serif; background: url("./assets/city-ref/season-banner.webp") center/100% 100%; padding-left: 125px; padding-right: 27px; }
+.ref-season span,.ref-season strong { display: block; }
+
+.ref-quest { left: 1403px; top: 85px; width: 269px; height: 373px; background: url("./assets/city-ref/panel-quests.webp") center/100% 100%; }
+.ref-quest > * { position: absolute; }
+.ref-quest-main { left: 4px; top: 3px; width: 134px; height: 44px; }
+.ref-ach { right: 3px; top: 3px; width: 125px; height: 44px; }
+.ref-objective { left: 77px; top: 73px; right: 12px; color: #fff; text-shadow: 0 1px 2px #000; }
+.ref-objective h4 { font-size: 15px; line-height: 1.12; margin-bottom: 3px; }
+.ref-objective p { font-size: 12px; line-height: 1.26; }
+.ref-progress { left: 25px; top: 143px; width: 188px; height: 5px; overflow: hidden; border-radius: 4px; }
+.ref-progress i { display: block; height: 100%; background: linear-gradient(#f2c169,#b0782d); }
+.ref-count { top: 136px; right: 16px; color: #fff; }
+.ref-rewards { left: 25px; right: 20px; top: 166px; height: 38px; display: flex; align-items: center; justify-content: space-evenly; gap: 5px; }
+.ref-rewards span { display: inline-flex; align-items: center; gap: 5px; font-size: 15px; font-weight: 600; }
+.ref-rewards i { display: inline-block; width: 22px; height: 22px; background: url("./assets/city-ref/quest-currencies.webp") 0 center/400% 100%; }
+.ref-rewards .coin-daru { background-position-x: 33.333%; }
+.ref-rewards .coin-crystal { background-position-x: 66.666%; }
+.ref-rewards .coin-diamonds { background-position-x: 100%; }
+.ref-quest .ref-go { top: 214px; left: 14px; width: 244px; height: 40px; font-size: 16px; font-weight: 750; color: #211303; text-shadow: 0 1px #ffd980; }
+.ref-daily { left: 13px; top: 276px; width: 243px; height: 41px; padding-left: 45px; text-align: left; font-weight: 650; }
+.ref-main { left: 13px; top: 321px; width: 243px; height: 41px; }
+
+@media (min-width:960px) and (min-height:500px) {
+  #city-hud-layer, #city-pins-layer { inset: 0 auto auto 0; width: 1672px; height: 941px; transform-origin: top left; transform: scale(var(--city-scale-x,1), var(--city-scale-y,1)); }
+}
+
+@media (max-width:959px), (max-height:499px) {
+  .ref-hero { transform: scale(.60); transform-origin: top left; }
+  .ref-resources { top: 75px; left: 4px; transform: scale(var(--compact-wallet,.5)); transform-origin: top left; }
+  .ref-tools { left: auto; right: 0; transform-origin: top right; transform: scale(.75); }
+  .ref-production { left: 5px; top: 107px; transform-origin: top left; transform: scale(.66); }
+  /* Keep the quest summary as a compact card and turn the shortcut rail into a
+     horizontal strip instead of dropping both from the mobile HUD. */
+  .ref-quest {
+    display: block;
+    left: auto; right: 4px; top: auto;
+    bottom: calc(156px + env(safe-area-inset-bottom));
+    width: min(170px, 44vw); height: auto;
+    padding: 7px 9px; border: 1px solid #a48342; border-radius: 7px;
+    background: linear-gradient(180deg, rgba(24,17,9,.94), rgba(9,7,5,.97));
+    box-shadow: 0 6px 18px #0009, inset 0 1px 0 rgba(245,215,110,.16);
+    pointer-events: none;
+  }
+  .ref-quest > * { position: static; }
+  .ref-quest-main, .ref-ach, .ref-progress, .ref-count,
+  .ref-rewards, .ref-go, .ref-daily, .ref-main { display: none; }
+  .ref-quest .ref-go[data-action="claim-quest"] {
+    display: block;
+    width: 100%;
+    height: 30px;
+    margin-top: 5px;
+    border-radius: 4px;
+    background: linear-gradient(#ffe09a, #c89136);
+    font-size: 12px;
+    pointer-events: auto;
+  }
+  .ref-objective { max-width: 100%; }
+  .ref-objective h4 {
+    font-size: 11.5px; line-height: 1.2; color: #ffe9a8;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .ref-objective p {
+    font-size: 10.5px; line-height: 1.25; margin: 2px 0 0;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .ref-rail {
+    display: flex; left: 3px; right: 3px; top: auto;
+    bottom: calc(118px + env(safe-area-inset-bottom));
+    width: auto; height: 30px; gap: 2px; padding: 2px;
+    border: 1px solid #8a6d1f; border-radius: 6px;
+    background: linear-gradient(180deg, rgba(28,20,10,.94), rgba(10,8,6,.97));
+    box-shadow: 0 4px 14px #0009;
+    pointer-events: auto;
+  }
+  .ref-rail button {
+    flex: 1 1 0; width: auto; min-width: 0; height: 100%;
+    border-radius: 4px; border: 1px solid rgba(212,175,55,.32);
+    background: rgba(212,175,55,.08);
+    font-size: 13px; line-height: 1;
+  }
+  .ref-rail button::after {
+    content: attr(aria-label);
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #ffe9a8;
+    font-size: 9px;
+    line-height: 1;
+  }
+  .ref-rail button:hover { background: rgba(212,175,55,.22); border-color: #f2cf79; }
+  .ref-chat { top: auto; bottom: calc(66px + env(safe-area-inset-bottom)); left: 3px; }
+  .ref-chat .ref-chat-toggle { width: 142px; height: 26px; font-size: 11px; }
+  .ref-chat.expanded { bottom: calc(67px + env(safe-area-inset-bottom)); }
+  .ref-season { left: auto; top: auto; bottom: calc(66px + env(safe-area-inset-bottom)); right: 4px; transform: scale(.53); transform-origin: bottom right; }
+}
+@media (max-width:600px) {
+  .ref-hero { transform: scale(.54); }
+  .ref-tools { transform: none; background: #121922ed; border: 1px solid #997347; border-radius: 4px; top: 2px; right: 3px; width: 80px; height: 40px; display: flex; }
+  .ref-tools > * { position: relative; inset: auto !important; width: 39px !important; height: 38px; }
+  .ref-tools > :nth-child(1),.ref-tools > :nth-child(2),.ref-tools > :nth-child(5),.ref-tools > :nth-child(6) { display:none; }
+  .ref-tools > :nth-child(3), .ref-tools summary { background-image: url("./assets/city-ref/hud-tools.webp"); background-size: 280px 45px; background-position: -126px top; }
+  .ref-tools summary { background-position: -171px top; }
+  .ref-resources { top: 69px; }
+  .ref-production { top: 101px; }
+  .ref-hero .ref-rank { display: none; }
+  .ref-hero { width: 320px; background-size: 477px 126px; background-position: top left; }
+}
+@media (max-height:499px) and (orientation:landscape) {
+  .ref-hero { transform: scale(.48); }
+  .ref-tools { transform: scale(.62); }
+  .ref-resources { top: 1px; left: 30%; transform: scale(.36); }
+  .ref-production { top: 62px; transform: scale(.5); }
+  .ref-chat:not(.expanded),.ref-season { display: none; }
+}
+.ref-name { font-size: var(--name-size, 22px); padding-right: 26px; }
+.ref-flying-gold { display: block; width: 22px; height: 22px; background: url("./assets/city-ref/quest-currencies.webp") left center/400% 100%; }
+@media (max-width:959px), (max-height:499px) {
+  .ref-production { clip-path: polygon(0 53%, 6% 13%, 14% 0, 23% 8%, 95% 8%, 99% 19%, 99% 80%, 95% 90%, 23% 90%, 15% 100%, 6% 87%); }
+  .ref-resources { clip-path: polygon(0 48%, 2.5% 0, 100% 0, 98% 86%, 3% 86%); }
+  .ref-chat-toggle { border-radius: 20px; }
+  .ref-season { clip-path: polygon(1% 22%,6% 3%,93% 3%,98% 17%,98% 77%,93% 94%,5% 98%,1% 81%); }
+}
+@media (max-width:600px) {
+  .ref-hero { clip-path: polygon(0 0,100% 0,100% 30%,92% 57%,89% 82%,42% 85%,32% 100%,4% 90%,0 79%); }
+}
+.ref-season strong { font-size: 15px; white-space: nowrap; }
+
+/* Onboarding banner is injected into the city HUD as a direct <section>, so it
+   inherits position:absolute with no offsets. Give it a real HUD position. */
+#city-hud-layer .onboarding-banner {
+  left: 540px;
+  top: 62px;
+  width: 560px;
+  z-index: 9;
+  grid-column: auto;
+}
+@media (max-width:959px), (max-height:499px) {
+  #city-hud-layer .onboarding-banner {
+    left: 8px;
+    right: 8px;
+    top: 165px;
+    width: auto;
+    max-height: min(175px, 40dvh);
+    overflow: auto;
+    padding: 8px 10px;
+  }
+  #city-hud-layer .onboarding-body { gap: 8px; flex-wrap: nowrap; }
+  #city-hud-layer .onboarding-text { min-width: 0; }
+  #city-hud-layer .onboarding-head,
+  #city-hud-layer .onboarding-progress { margin-bottom: 5px; }
+  #city-hud-layer .onboarding-cta { padding: 8px !important; font-size: 12px; }
+}

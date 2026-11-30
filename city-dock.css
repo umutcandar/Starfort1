@@ -1,0 +1,29 @@
+.ref-dock {
+  left: 0;
+  bottom: 0;
+  width: 1672px;
+  height: 145px;
+  background: url("./assets/city-ref/dock-strip.webp") center/100% 100% no-repeat;
+  pointer-events: none;
+}
+.ref-dock button { position: absolute; bottom: 6px; height: 108px; border-radius: 18px; }
+.ref-dock button span { display: none; }
+.ref-dock button:nth-child(1) { left: 210px; width: 182px; }
+.ref-dock button:nth-child(2) { left: 393px; width: 167px; }
+.ref-dock button:nth-child(3) { left: 562px; width: 170px; }
+.ref-dock button:nth-child(4) { left: 741px; width: 186px; height: 133px; border-radius: 50%; }
+.ref-dock button:nth-child(5) { left: 932px; width: 174px; }
+.ref-dock button:nth-child(6) { left: 1110px; width: 174px; }
+.ref-dock button:nth-child(7) { left: 1287px; width: 177px; }
+.ref-dock .ref-alert { right: 34px; top: 15px; }
+@media (max-width:959px), (max-height:499px) {
+  .ref-dock { width: 100%; display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); align-items: end; gap: 1px; height: auto; padding: 0 2px max(2px,env(safe-area-inset-bottom)); background: linear-gradient(transparent,#20180e 20%,#0b1017 45%); }
+  .ref-dock button:nth-child(n) { inset: auto; position: relative; width: 100%; height: 52px; border-radius: 5px; border: 1px solid #a48342; background: linear-gradient(#2b2926,#101922); display: flex; align-items: center; flex-direction: column; justify-content: center; gap: 1px; }
+  .ref-dock button::before { content:""; width: 29px; height: 26px; background: url("./assets/city-ref/dock-icons.webp") calc(var(--index) * 100% / 6) center / 700% 100%; border-radius: 5px; }
+  .ref-dock button[aria-current] { border-color: #ecc674; }
+  .ref-dock button:nth-child(4) { height: 59px; background: radial-gradient(#812919,#471711); border-color: #f8c36b; }
+  .ref-dock button:nth-child(4)::before { width: 33px; height: 29px; }
+  .ref-dock button span { display: block; font-size: clamp(9px,2.5vw,12px); line-height: 1.1; }
+  .ref-dock .ref-alert { top: 2px; right: 2px; width: 9px; height: 9px; }
+  .ref-dock .ref-alert::after { font-size: 8px; line-height: 9px; }
+}

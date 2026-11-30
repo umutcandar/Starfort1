@@ -1,0 +1,199 @@
+.armory {
+  --armory-paper: #f4e7cc;
+  --armory-muted: #bac6d8;
+  --armory-edge: #78664e;
+  align-self: start;
+  min-width: 0;
+  padding: 20px;
+  color: var(--armory-paper);
+  background: var(--stone), radial-gradient(ellipse at 61% 0%, #30394c, transparent 68%), #151d2c;
+  border: 1px solid #9b8057;
+  border-radius: 4px;
+  box-shadow: 0 13px 25px #070b159c, inset 0 1px #e3c38f59, inset 0 0 0 3px #0d152370;
+}
+
+.armory-header {
+  padding: 0 0 12px;
+  border-bottom: 1px solid #aa8a5970;
+}
+
+.armory-header h2 {
+  color: var(--gold-bright);
+  font-size: 1.58rem;
+  line-height: 1.2;
+}
+
+.armory-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  padding: 12px 0;
+}
+
+.armory-filters button,
+.armory-actions button {
+  min-height: 44px;
+  padding: 6px 9px;
+  border: 1px solid var(--armory-edge);
+  border-radius: 3px;
+  background: linear-gradient(#303a4c, #1c2638);
+  box-shadow: inset 0 1px #e2bf812e;
+  font-size: .82rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.armory-filters button {
+  color: var(--armory-muted);
+}
+
+.armory-filters button:hover,
+.armory-filters button[aria-pressed="true"] {
+  color: var(--armory-paper);
+  background: linear-gradient(#524638, #302c30);
+  border-color: #c9a76e;
+}
+
+.armory button:focus-visible {
+  outline: 2px solid #ebc682;
+  outline-offset: 2px;
+}
+
+.armory-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(55px, 1fr));
+  gap: 7px;
+  padding: 9px;
+  background: #0e1725;
+  border: 1px solid #635341;
+  border-radius: 3px;
+  box-shadow: inset 0 2px 7px #060b14b3;
+}
+
+.armory-item {
+  --item-glow: #364c68;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  min-width: 0;
+  aspect-ratio: 1;
+  padding: 3px;
+  background: radial-gradient(ellipse at 50% 44%, var(--item-glow), #18202f 88%);
+  border: 1px solid #75614b;
+  border-radius: 3px;
+}
+
+.armory-item:is([data-item-slot="tool"], [data-item-slot="neck"]) { --item-glow: #775033; }
+.armory-item:is([data-item-slot="ward"], [data-item-slot="ring"], [data-item-slot="charm"]) { --item-glow: #634b81; }
+
+.armory-item:hover,
+.armory-item[aria-pressed="true"] {
+  border-color: #e0bb7d;
+}
+
+.armory-item[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px #e0bb7d6b, 0 0 9px #dcac5e54;
+}
+
+.armory-item img,
+.armory-item-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.armory-quantity {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  min-width: 15px;
+  padding: 1px 4px;
+  background: #101725;
+  border-radius: 3px;
+  color: #fde8b9;
+  font-size: .7rem;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.armory-detail {
+  margin-top: 13px;
+  padding: 12px;
+  background: var(--stone), linear-gradient(155deg, #2a3448, #20293a 78%);
+  border: 1px solid #79674f;
+  border-radius: 3px;
+}
+
+.armory-item-header {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.armory-item-art {
+  height: 52px;
+  padding: 3px;
+  background: radial-gradient(ellipse, #655341, #222c3d 85%);
+  border: 1px solid #977955;
+  border-radius: 3px;
+}
+
+.armory-item-type,
+.armory-equipped {
+  display: block;
+  font-size: .73rem;
+  font-weight: 650;
+  color: #bacde2;
+}
+
+.armory-equipped { margin-top: 3px; }
+
+.armory-detail h3 {
+  color: var(--armory-paper);
+  font-size: 1.13rem;
+  line-height: 1.24;
+}
+
+.armory-detail > p,
+.armory-empty {
+  color: var(--armory-muted);
+  margin-top: 10px;
+  font-size: .82rem;
+  line-height: 1.45;
+}
+
+.armory-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 16px;
+  margin: 10px 0 0;
+  color: var(--armory-paper);
+  font-size: .82rem;
+}
+
+.armory-stats div { display: flex; gap: 5px; }
+.armory-stats dd { margin: 0; color: #f3cd8e; font-weight: 700; }
+
+.armory-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.armory-actions button { color: var(--armory-paper); }
+.armory-actions button:not(:disabled):hover { border-color: #e0bb7d; }
+.armory-actions button:disabled { opacity: .67; }
+.armory-actions button[data-action="upgrade-gear"] { color: #fff0ce; background: linear-gradient(#604a32, #3a3031); border-color: #ac8855; }
+.armory-actions small { display: block; margin-top: 2px; color: #eedbbb; font-size: .71rem; }
+
+@media (max-width: 440px) {
+  .armory { padding: 13px; }
+  .armory-filters button { padding-inline: 4px; }
+}

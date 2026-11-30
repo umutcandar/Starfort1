@@ -1,0 +1,9 @@
+Third-Party Libraries Included in ./vendor/
+
+1. PixiJS (v8.23.0) — ./vendor/pixi.min.mjs
+   License: MIT License (https://opensource.org/licenses/MIT)
+   Copyright (c) 2013-2026 Mathew Groves, Goodboy Digital, and the PixiJS Contributors
+
+2. GSAP (v3.12.7) — ./vendor/gsap.mjs
+   Standard "No Charge" GreenSock License (https://gsap.com/community/standard-license/)
+   Copyright (c) 2008-2026 GreenSock, Inc.

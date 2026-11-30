@@ -1,0 +1,44 @@
+#city-canvas-host {
+  background: url("./assets/city-ref/map-city.webp") var(--city-art-position,center)/var(--city-art-size,100% 100%) no-repeat, #18232d;
+}
+.city-stage .city-vignette { background: none; }
+#city-pins-layer .building-hotspot { transform: none; z-index: auto; opacity: 1; }
+#city-pins-layer [data-b="keep"] { --plate: url("./assets/city-ref/map-plate-keep.webp"); --plate-w:231px; --plate-h:36px; --level-start:153px; }
+#city-pins-layer [data-b="forge"] { --plate: url("./assets/city-ref/map-plate-forge.webp"); --plate-w:175px; --plate-h:36px; --level-start:104px; }
+#city-pins-layer [data-b="barracks"] { --plate: url("./assets/city-ref/map-plate-barracks.webp"); --plate-w:164px; --plate-h:37px; --level-start:96px; }
+#city-pins-layer [data-b="academy"] { --plate: url("./assets/city-ref/map-plate-academy.webp"); --plate-w:209px; --plate-h:37px; --level-start:132px; }
+#city-pins-layer [data-b="treasury"] { --plate: url("./assets/city-ref/map-plate-treasury.webp"); --plate-w:246px; --plate-h:38px; --level-start:174px; }
+#city-pins-layer [data-b="farm"] { --plate: url("./assets/city-ref/map-plate-farm.webp"); --plate-w:175px; --plate-h:37px; --level-start:104px; }
+#city-pins-layer [data-b="shop"] { --plate: url("./assets/city-ref/map-plate-shop.webp"); --plate-w:126px; --plate-h:37px; }
+#city-pins-layer [data-b="gate"] { --plate: url("./assets/city-ref/map-plate-gate.webp"); --plate-w:164px; --plate-h:37px; }
+
+#city-pins-layer .building-hotspot .bldg-label {
+  z-index: 1; top: 100%; left: 50%; transform: translate(-50%,-50%); width: var(--plate-w); height: var(--plate-h);
+  justify-content: flex-start; gap: 3px; padding: 0 4px 0 var(--level-start,0px) !important;
+  border: 0 !important; border-radius: 0 !important;
+  background: var(--plate) center/100% 100% !important;
+  color: #ffe298 !important; box-shadow: none !important; text-shadow: 0 1px 2px #000;
+  font: 600 14px/1 "Trebuchet MS",system-ui,sans-serif !important; opacity: 1;
+}
+#city-pins-layer .bldg-name, #city-pins-layer .bldg-icon { display: none; }
+#city-pins-layer .bldg-lvl { font-size: 14px; color: #ffdf81 !important; opacity: 1; }
+#city-pins-layer .bldg-badge { font: 650 11px/1.2 system-ui; padding: 1px 2px; }
+#city-pins-layer .building-hotspot:is(:hover,:focus-visible) .bldg-label { z-index: 2; filter: brightness(1.23); }
+#city-pins-layer [data-b="shop"] .bldg-badge { position:absolute; right: 4px; top: -2px; }
+#city-pins-layer [data-b="shop"] .bldg-lvl,#city-pins-layer [data-b="gate"] .bldg-lvl { display:none; }
+@media (max-width:959px), (max-height:499px) {
+  #city-pins-layer .building-hotspot { pointer-events: none; }
+  #city-pins-layer .building-hotspot .bldg-label {
+    width: max-content; max-width: 151px; height: 26px; gap: 3px; padding: 2px 5px !important;
+    font: 650 10px/1.1 system-ui,sans-serif !important;
+    background: linear-gradient(#35302a,#111721 65%,#241d15) !important;
+    border: 1px solid #ce9d55 !important; border-radius: 15px !important;
+  }
+  #city-pins-layer .bldg-name { display: inline; color: #ffebcb; }
+  #city-pins-layer .bldg-lvl, #city-pins-layer .bldg-badge { font-size: 9px; }
+  #city-pins-layer .bldg-icon { display: inline-block; width: 18px; height: 18px; border-radius: 50%; background: var(--plate) 2px center/auto 20px no-repeat; }
+  #city-pins-layer [data-b="shop"] .bldg-badge { position: static; }
+}
+@media (min-width:960px) and (min-height:500px) {
+  #city-pins-layer .bldg-badge.up-b { width: 27px; height: 25px; margin-left: auto; border: 0; border-radius: 50%; color: transparent !important; background: url("./assets/city-ref/map-up.webp") center/cover !important; }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "Sarvenik",
+  "description": "Özgün fantastik plaka zırhlı muhafız. İşlemeli kılıç, kalkan, kapalı miğfer ve lacivert pelerin.",
+  "source": "sarvenik.blend",
+  "runtime": "sarvenik.glb",
+  "frontPreview": "sarvenik-preview.png",
+  "rearPreview": "sarvenik-rear.png",
+  "generatorScript": "../../art/build_sarvenik.py",
+  "materialScript": "../../art/hero_materials.py",
+  "animations": ["Idle", "Attack", "Guard"],
+  "skeletonJoints": 17,
+  "runtimeUpAxis": "+Y",
+  "runtimeForwardAxis": "+Z",
+  "originalGeometry": true,
+  "originalProceduralTextures": true,
+  "sourceTexturesPacked": true,
+  "note": "Blender kaynağı tam çözünürlüklü dokuları içerir. GLB dokuları tarayıcı için JPEG 90 olarak sıkıştırılmıştır."
+}
