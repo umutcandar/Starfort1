@@ -1,3 +1,4 @@
+import { renderEntryScreen } from "./entry-screen.mjs";
 import * as PIXI from "./vendor/pixi.min.mjs";
 import { gsap } from "./vendor/gsap.mjs";
 import { getCutoutUrl, preloadHeroCutouts } from "./cutout.mjs";
@@ -60,6 +61,7 @@ const epicBannerQueue = []; // Sonuç kartı görünürken gelen epik banner'lar
 let lastRenderedModal = null;
 let modalTriggerSelector = null;
 
+let entryPending = true;
 let currentScreenMode = null; // "landing" | "login" | "creation" | "city" | "battle"
 let battleHistory = []; // { turn, events, ts }
 let compareItemId = null;
@@ -570,52 +572,15 @@ function activeQuest() {
 }
 
 // --- LANDING SCREEN ---
-function renderLanding() {
-  const hasSave = state.started;
-  const profileName = getProfileName();
-  return `
-    <div class="creation-screen landing-screen">
-      <div class="creation-card landing-card">
-        <div class="creation-header landing-header">
+function renderLanding() { return renderLogin(); }
 
-          <h1 class="landing-title">STARFORT</h1>
-          <p class="landing-tagline">Kale kur, ordu topla, zindanları fethet — dakikalar içinde efsane ol.</p>
-          ${profileName ? `<div class="landing-profile">👋 Hoş geldin, <b>${esc(profileName)}</b></div>` : ""}
-        </div>
-        <div class="landing-actions">
-          ${hasSave ? `<button type="button" class="btn btn-gold landing-btn" data-action="continue-game">▶ Devam Et</button>` : ""}
-          <button type="button" class="btn btn-gold landing-btn" data-action="goto-creation">⚔ Hemen Oyna — Ücretsiz Başla</button>
-          ${hasSave ? `<button type="button" class="btn btn-sm landing-btn-ghost" data-action="new-game">🆕 Yeni Oyun</button>` : ""}
-        </div>
-        <div class="landing-features">
-          <span>⚔ 3 Sınıf</span>
-          <span>🏰 Kale Kurma</span>
-          <span>🐉 Boss'lar</span>
-          <span>🛡 Lonca</span>
-          <span>✨ Prestij</span>
-        </div>
-      </div>
-    </div>`;
-}
-
-// --- LOGIN SCREEN ---
 function renderLogin() {
-  const profileName = getProfileName();
-  return `
-    <div class="creation-screen login-screen">
-      <div class="creation-card login-card">
-        <div class="creation-header">
-          <div class="kicker">STARFORT</div>
-          <h1>Giriş Yap</h1>
-          <p>Oyuncu adını gir. Bu ad profilini kaydeder ve kahramanın için öneri olur.</p>
-        </div>
-        <form id="login-form" class="login-form">
-          <input id="login-name-input" class="name-input" type="text" maxlength="18" value="${esc(profileName)}" placeholder="Oyuncu Adı" required>
-          <button type="submit" class="btn btn-gold login-btn">⚔ Giriş Yap</button>
-        </form>
-        <button type="button" class="btn btn-sm landing-btn-ghost" data-action="goto-landing">← Geri</button>
-      </div>
-    </div>`;
+  return renderEntryScreen({
+    profileName: getProfileName(),
+    heroName: state.heroName,
+    level: state.level,
+    hasSave: state.started,
+  });
 }
 
 function getProfileName() {
@@ -3300,6 +3265,11 @@ function ensureScreenMode(mode) {
 }
 
 function render() {
+  if (entryPending) {
+    setMusicTheme("none");
+    ensureScreenMode("login");
+    return;
+  }
   if (!state.started) {
     setMusicTheme("none");
     if (currentScreenMode === "creation") {
@@ -4301,11 +4271,15 @@ document.addEventListener("submit", (e) => {
   if (e.target.id === "login-form") {
     e.preventDefault();
     const name = document.getElementById("login-name-input")?.value?.trim();
-    if (!name) return;
+    if (!name || name.length > 18) {
+      document.getElementById("login-name-input")?.focus();
+      return;
+    }
     setProfileName(name);
     playSfx("click");
     creationName = name;
-    if (state.started) { currentScreenMode = "city"; render(); }
+    entryPending = false;
+    if (state.started) { currentScreenMode = null; render(); }
     else { currentScreenMode = "creation"; render(); }
     return;
   }

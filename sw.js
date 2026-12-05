@@ -1,4 +1,4 @@
-const CACHE_NAME = "starfort-v14";
+const CACHE_NAME = "starfort-v15";
 const ASSETS = [
   "./",
   "./index.html",
@@ -6,7 +6,10 @@ const ASSETS = [
   "./city-map.css?v=9",
   "./city-hud.css?v=10",
   "./city-dock.css?v=9",
-  "./app.mjs?v=10",
+  "./app.mjs?v=11",
+  "./entry-screen.mjs",
+  "./entry-screen.css",
+  "./assets/city-citadel.jpg",
   "./engine.mjs?v=10",
   "./data.mjs",
   "./data.mjs?v=10",

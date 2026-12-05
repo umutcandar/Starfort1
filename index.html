@@ -27,18 +27,19 @@
   <link rel="stylesheet" href="./city-map.css?v=9">
   <link rel="stylesheet" href="./city-hud.css?v=10">
   <link rel="stylesheet" href="./city-dock.css?v=9">
+  <link rel="stylesheet" href="./entry-screen.css">
 </head>
 <body>
   <div id="game-root" class="game-root">
     <div class="boot-screen">
-      <div class="boot-emblem">⚔</div>
+      <img class="boot-emblem" src="./assets/emblem.svg" width="74" height="74" alt="">
       <h1>STARFORT</h1>
       <p>Karanlık diyar yükleniyor...</p>
     </div>
   </div>
   <div id="sg-pop-layer" class="sg-pop-layer" aria-live="polite"></div>
   <div id="toast-layer" class="toast-layer" aria-live="polite"></div>
-  <script type="module" src="./app.mjs?v=10"></script>
+  <script type="module" src="./app.mjs?v=11"></script>
   <script>
     if ("serviceWorker" in navigator) {
       const isLocal = ["127.0.0.1", "localhost"].includes(location.hostname);
